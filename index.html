@@ -1,0 +1,781 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Lab Virtual Projek IPAS</title>
+<meta name="claude:search" content="Lab Virtual Projek IPAS: game 3D latihan soal IPAS kelas X SMK. Siswa login dengan kelas, nama dan password, lalu menggerakkan ilmuwan kecil menuju 10 alat laboratorium untuk membuka soal sambil menghindari dua zombi. Tertangkap zombi mengurangi nilai 2. Mirip game kejar-kejaran dan kuis 3D.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@500;700;800&display=swap">
+<style>
+/* Layout: kanvas 3D layar penuh; kartu login/soal/hasil melayang di atasnya; HUD tipis di tepi. */
+:root{
+  --sky:#cfe8f3; --panel:#f6fafc; --panel-2:#e7f1f6; --ink:#0b3442; --ink-2:#456876;
+  --line:#c3d7e0; --tool:#ff7a1a; --tool-ink:#7a3200; --ok:#1f9d6b; --bad:#d9382f; --blue:#2563c9;
+  --display:'Baloo 2','Trebuchet MS',system-ui,sans-serif; --body:'Nunito',system-ui,-apple-system,'Segoe UI',sans-serif;
+  color-scheme:light;
+}
+html,body{height:100%}
+body{margin:0;background:var(--sky);color:var(--ink);font:500 16px/1.45 var(--body);overflow:hidden;-webkit-user-select:none;user-select:none;touch-action:none}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hidden{display:none!important}
+button{font:inherit;cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+
+/* overlay + kartu */
+.ov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));background:rgba(207,232,243,.35);z-index:20;overflow:auto;touch-action:pan-y;-webkit-user-select:text;user-select:text}
+.card{width:100%;max-width:440px;background:var(--panel);border:2px solid var(--ink);border-radius:18px;box-shadow:0 6px 0 var(--ink);padding:22px 22px 24px;margin:auto}
+.card.wide{max-width:680px}
+.brand{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+.brand svg{flex:none}
+h1,h2{font-family:var(--display);line-height:1.05;margin:0;color:var(--ink)}
+h1{font-size:34px;font-weight:800}
+h2{font-size:26px;font-weight:800}
+.sub{color:var(--ink-2);margin:4px 0 16px;font-size:15px}
+.field{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}
+.field label{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2)}
+select,input[type=password],input[type=text]{width:100%;box-sizing:border-box;font:700 16px var(--body);color:var(--ink);background:#fff;border:2px solid var(--line);border-radius:10px;padding:11px 12px;min-height:46px}
+select:disabled{background:var(--panel-2);color:var(--ink-2)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:10px 20px;border-radius:12px;border:2px solid var(--ink);background:var(--tool);color:#fff;font:800 18px var(--display);letter-spacing:.01em;box-shadow:0 4px 0 var(--ink);transition:transform .08s,box-shadow .08s}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+.btn.block{width:100%}
+.btn.alt{background:#fff;color:var(--ink)}
+.by{margin:16px 0 0;padding-top:12px;border-top:2px dashed var(--line);text-align:center;font-size:13px;color:var(--ink-2);line-height:1.35}.by b{display:block;font:800 16px var(--display);color:var(--ink)}
+.credit{margin:16px 0 0;padding-top:12px;border-top:2px solid var(--line);font-size:13px;line-height:1.35;color:var(--ink-2);text-align:center}
+.credit b{display:block;color:var(--ink);font:800 15px var(--display)}
+.err{color:var(--bad);font-weight:800;min-height:22px;margin:2px 0 8px;font-size:14px}
+.rules{list-style:none;margin:0 0 18px;padding:0;display:grid;gap:9px}
+.rules li{display:grid;grid-template-columns:34px 1fr;gap:10px;align-items:center;font-size:15px}
+.rules .ic{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;font:800 15px var(--display);background:var(--panel-2);border:2px solid var(--line)}
+.ic.o{background:#ffe6d2;border-color:var(--tool);color:var(--tool-ink)}.ic.r{background:#fde0de;border-color:var(--bad);color:var(--bad)}
+
+/* HUD */
+#hud{position:fixed;inset:0;pointer-events:none;z-index:10}
+.chip{position:absolute;background:var(--panel);border:2px solid var(--ink);border-radius:12px;box-shadow:0 3px 0 var(--ink);padding:6px 12px;pointer-events:none}
+#who{top:max(10px,env(safe-area-inset-top,0px));left:max(10px,env(safe-area-inset-left,0px));max-width:calc(100% - 150px)}
+#who b{display:block;font:800 15px/1.15 var(--display);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#who span{font-size:12px;color:var(--ink-2);font-weight:700}
+#score{top:max(10px,env(safe-area-inset-top,0px));right:max(10px,env(safe-area-inset-right,0px));text-align:center;min-width:92px}
+#score small{display:block;font:800 10px var(--body);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2)}
+#score b{font:800 30px/1 var(--display);font-variant-numeric:tabular-nums}
+#score em{display:block;font:800 14px var(--body);font-style:normal;font-variant-numeric:tabular-nums;margin-top:2px;color:var(--ink)}
+#score em.low{color:var(--bad)}
+#prog{top:max(62px,calc(env(safe-area-inset-top,0px) + 52px));left:max(10px,env(safe-area-inset-left,0px));display:flex;gap:5px;align-items:center;padding:7px 10px}
+#prog i{width:13px;height:13px;border-radius:50%;border:2px solid var(--ink);background:#fff;display:block}
+#prog i.ok{background:var(--ok)}#prog i.no{background:var(--bad)}
+#prog em{font:800 12px var(--body);font-style:normal;margin-left:4px;color:var(--ink-2);white-space:nowrap}
+#caught{white-space:pre-line;text-align:right;line-height:1.3;top:max(94px,calc(env(safe-area-inset-top,0px) + 84px));right:max(10px,env(safe-area-inset-right,0px));font:800 13px var(--body);padding:6px 10px;color:var(--bad)}
+#mini{position:absolute;right:max(10px,env(safe-area-inset-right,0px));bottom:max(10px,env(safe-area-inset-bottom,0px));width:150px;height:100px;border:2px solid var(--ink);border-radius:10px;background:rgba(246,250,252,.9);box-shadow:0 3px 0 var(--ink)}
+#toast{position:absolute;left:50%;top:max(150px,calc(env(safe-area-inset-top,0px) + 140px));transform:translate(-50%,-8px);opacity:0;transition:opacity .2s,transform .2s;background:var(--ink);color:#fff;font:800 18px var(--display);padding:8px 18px;border-radius:999px;text-align:center;max-width:90%}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+#toast.bad{background:var(--bad)}#toast.good{background:var(--ok)}
+#flash{position:fixed;inset:0;background:radial-gradient(circle,rgba(217,56,47,0) 30%,rgba(217,56,47,.75) 100%);opacity:0;pointer-events:none;transition:opacity .45s;z-index:15}
+#flash.on{opacity:1;transition:none}
+#joy{position:absolute;left:max(18px,env(safe-area-inset-left,0px));bottom:max(18px,env(safe-area-inset-bottom,0px));width:124px;height:124px;border-radius:50%;background:rgba(246,250,252,.55);border:2px solid var(--ink);pointer-events:auto;touch-action:none}
+#joy i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:var(--panel);border:2px solid var(--ink);box-shadow:0 3px 0 var(--ink)}
+
+/* cari password */
+.linkbtn{background:none;border:0;padding:6px 0;margin:-2px 0 8px;color:var(--blue);font:800 14px var(--body);text-decoration:underline;text-underline-offset:3px;text-align:left}
+#finder{background:var(--panel-2);border:2px solid var(--line);border-radius:12px;padding:12px;margin:0 0 12px}
+#finder p{margin:0 0 8px;font-size:13.5px;color:var(--ink-2)}
+#fres{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px;max-height:220px;overflow:auto}
+#fres button{width:100%;text-align:left;background:#fff;border:2px solid var(--line);border-radius:10px;padding:8px 10px;color:var(--ink);font:700 14px/1.3 var(--body)}
+#fres button:hover{border-color:var(--ink)}
+#fres small{display:block;color:var(--ink-2);font-weight:700;font-size:12.5px}
+#fres b{font:800 16px var(--display);color:var(--tool-ink)}
+#fres .none{color:var(--ink-2);font-weight:700;font-size:14px;padding:4px 2px}
+
+/* petunjuk halaman muka */
+.card.split{display:grid;grid-template-columns:1fr;gap:20px}
+.guide{background:var(--panel-2);border:2px solid var(--line);border-radius:14px;padding:14px 16px}
+.guide h2{font-size:21px;margin-bottom:8px}
+.guide ol{margin:0;padding-left:22px;display:grid;gap:8px;font-size:14.5px;line-height:1.4}
+.guide li::marker{font:800 14px var(--display);color:var(--tool-ink)}
+@media (min-width:800px){.card.split{max-width:900px;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:26px;align-items:start}}
+
+/* penulis */
+.author{display:flex;align-items:center;gap:12px;margin-top:16px;padding-top:14px;border-top:2px dashed var(--line);-webkit-user-select:text;user-select:text}
+.author img{width:56px;height:56px;border-radius:50%;object-fit:cover;border:2px solid var(--ink);flex:none;background:var(--panel-2)}
+.author small{display:block;font:800 10px var(--body);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2)}
+.author b{display:block;font:800 17px/1.15 var(--display)}
+.author span{display:block;font-size:13px;color:var(--ink-2);font-weight:700;line-height:1.3}
+
+/* soal */
+#qm .card{max-width:620px}
+.qtop{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:10px;font:800 12px var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--tool-ink)}
+.qtop span{background:#ffe6d2;border:2px solid var(--tool);border-radius:999px;padding:3px 11px}
+#qtext{font:700 17px/1.45 var(--body);margin:0 0 14px}
+#opts{display:grid;gap:8px}
+.opt{display:grid;grid-template-columns:34px 1fr;gap:10px;align-items:center;text-align:left;background:#fff;border:2px solid var(--line);border-radius:12px;padding:9px 12px;color:var(--ink);font:700 15.5px/1.35 var(--body);min-height:48px}
+.opt b{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;background:var(--panel-2);font:800 15px var(--display)}
+.opt:hover:not(:disabled){border-color:var(--ink)}
+.opt.ok{background:#d9f4e8;border-color:var(--ok)}.opt.ok b{background:var(--ok);color:#fff}
+.opt.bad{background:#fde0de;border-color:var(--bad)}.opt.bad b{background:var(--bad);color:#fff}
+.opt:disabled{cursor:default}
+#fb{margin-top:12px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+#fb p{margin:0;font:800 17px var(--display)}
+#fb .good{color:var(--ok)}#fb .badc{color:var(--bad)}
+
+/* hasil */
+.big{font:800 84px/1 var(--display);font-variant-numeric:tabular-nums;color:var(--ink)}
+.big small{font-size:28px;color:var(--ink-2)}
+.res{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}
+.res div{background:var(--panel-2);border:2px solid var(--line);border-radius:12px;padding:8px 6px;text-align:center}
+.res b{display:block;font:800 24px/1.1 var(--display)}.res span{font-size:12px;color:var(--ink-2);font-weight:700}
+.code{font:800 20px var(--display);letter-spacing:.14em;background:#fff;border:2px dashed var(--ink-2);border-radius:10px;padding:6px 12px;display:inline-block}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.row .btn{flex:1 1 140px;font-size:16px}
+#nogl{position:fixed;inset:0;z-index:50;background:var(--panel);display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;font:800 20px var(--display)}
+@media (max-width:520px){h1{font-size:28px}.card{padding:18px 16px 20px}#mini{width:120px;height:80px}.big{font-size:68px}}
+@media (prefers-reduced-motion:reduce){#toast,#flash{transition:none}}
+</style>
+
+<canvas id="gl"></canvas>
+
+<div id="hud" class="hidden">
+  <div class="chip" id="who"><b id="whoN"></b><span id="whoK"></span></div>
+  <div class="chip" id="score"><small>Nilai</small><b id="scoreV">0</b><em id="timerV">10:00</em></div>
+  <div class="chip" id="prog"></div>
+  <div class="chip" id="caught">Tertangkap: 0×</div>
+  <canvas id="mini" width="300" height="200"></canvas>
+  <div id="toast"></div>
+  <div id="joy" class="hidden"><i id="knob"></i></div>
+</div>
+<div id="flash"></div>
+
+<!-- login -->
+<div class="ov" id="login">
+  <form class="card wide split" id="loginForm" autocomplete="off"><div class="col-form">
+    <div class="brand">
+      <svg width="46" height="46" viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="21" fill="#ffe6d2" stroke="#0b3442" stroke-width="2.5"/><path d="M17 9h12v3h-2v8l8 14a3 3 0 0 1-2.6 4.5H13.6A3 3 0 0 1 11 34l8-14v-8h-2z" fill="#fff" stroke="#0b3442" stroke-width="2.5" stroke-linejoin="round"/><path d="M15 31h16l3.3 5.7a1 1 0 0 1-.9 1.5H12.6a1 1 0 0 1-.9-1.5z" fill="#5fd49b"/></svg>
+      <h1>LAB VIRTUAL PROJEK IPAS</h1>
+    </div>
+    <p class="sub">Latihan Projek IPAS Kelas X SMK. Masuk dulu untuk memulai misi.</p>
+    <div class="field"><label for="kelas">Kelas</label><select id="kelas"></select></div>
+    <div class="field"><label for="nama">Nama</label><select id="nama" disabled><option value="">Pilih kelas dulu</option></select></div>
+    <div class="field"><label for="pw">Password (NIS)</label><input id="pw" type="password" inputmode="numeric" autocomplete="off" placeholder="Masukkan NIS"></div>
+    <button type="button" class="linkbtn" id="lupa" aria-expanded="false" aria-controls="finder">Lupa password? Cari di sini</button>
+    <div id="finder" class="hidden">
+      <p>Ketik sebagian namamu (minimal 3 huruf). Ketuk namamu untuk mengisi kelas, nama, dan password otomatis.</p>
+      <input id="cari" type="text" autocomplete="off" placeholder="Contoh: ahmad" aria-label="Cari nama">
+      <ul id="fres"></ul>
+    </div>
+    <div class="err" id="err" role="alert"></div>
+    <button class="btn block" type="submit">Masuk</button>
+    <div class="author"><img src="data:image/jpeg;base64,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" alt="Foto Amir Maksum, S.Pd"><div><small>Autor biografi</small><b>Amir Maksum, S.Pd</b><span>Guru Projek IPAS<br>SMKN 1 Bulakamba</span></div></div>
+  </div>
+    <aside class="guide" aria-label="Petunjuk penggunaan">
+      <h2>Petunjuk penggunaan</h2>
+      <ol>
+        <li><b>Masuk.</b> Pilih kelas dan namamu, lalu isi password dengan NIS. Tekan Masuk.</li>
+        <li><b>Baca aturan</b> di layar berikutnya, lalu tekan Mulai misi. Waktu 10 menit mulai berjalan.</li>
+        <li><b>Gerakkan ilmuwan</b> dengan tombol W A S D atau panah. Di HP, geser joystick di kiri bawah.</li>
+        <li><b>Dekati alat laboratorium</b> yang bercahaya oranye. Soal terbuka otomatis. Pilih satu jawaban, benar +10.</li>
+        <li><b>Hindari 2 zombi.</b> Kalau tertangkap, nilai dikurangi 2 dan kamu kembali ke pintu masuk. Minimap di pojok menunjukkan posisi zombi.</li>
+        <li><b>Alat yang soalnya sudah dikerjakan akan hilang.</b> Selesaikan semua 10 alat.</li>
+        <li><b>Jangan pindah tab.</b> Keluar dari halaman 3 kali, game ditutup. Waktu habis juga menutup game.</li>
+        <li><b>Kirim nilai.</b> Di layar hasil, tekan Kirim nilai ke guru dan tunggu tulisan "Nilai terkirim".</li>
+      </ol>
+    </aside>
+  </form>
+</div>
+
+<!-- petunjuk -->
+<div class="ov hidden" id="intro">
+  <div class="card">
+    <h2 id="hi">Halo!</h2>
+    <p class="sub">Kamu ilmuwan kecil. Kumpulkan nilai sebanyak mungkin dari 10 soal di laboratorium.</p>
+    <ul class="rules">
+      <li><span class="ic">↕↔</span><span><b>Gerak</b>: tombol WASD atau panah. Di HP, pakai joystick di kiri bawah.</span></li>
+      <li><span class="ic o">10</span><span><b>Alat laboratorium</b> yang bercahaya oranye. Dekati satu alat dan soalnya terbuka. Tiap benar +10.</span></li>
+      <li><span class="ic o">10'</span><span><b>Waktu 10 menit.</b> Kalau waktu habis, game ditutup dan nilai dihitung dari soal yang sudah dijawab.</span></li>
+      <li><span class="ic r">3×</span><span><b>Jangan pindah tab.</b> Keluar dari halaman game 3 kali, game langsung ditutup.</span></li>
+      <li><span class="ic r">−2</span><span><b>Dua zombi</b> mengejarmu. Kalau tertangkap, nilai dikurangi 2 dan kamu kembali ke pintu masuk.</span></li>
+    </ul>
+    <button class="btn block" id="go">Mulai misi</button>
+  </div>
+</div>
+
+<div class="ov hidden" id="warn" style="z-index:30">
+  <div class="card">
+    <h2 id="warnT">Peringatan 1 dari 3</h2>
+    <p class="sub">Kamu terdeteksi meninggalkan halaman game. Jangan buka tab atau aplikasi lain selama bermain. Pada peringatan ke-3, game langsung ditutup dan nilai dihitung dari soal yang sudah dijawab.</p>
+    <button class="btn block" id="warnOk">Lanjutkan</button>
+  </div>
+</div>
+
+<!-- soal -->
+<div class="ov hidden" id="qm">
+  <div class="card" role="dialog" aria-modal="true" aria-labelledby="qtext">
+    <div class="qtop"><span id="qn"></span><span id="qt"></span></div>
+    <p id="qtext"></p>
+    <div id="opts"></div>
+    <div id="fb" class="hidden"><p id="fbt"></p><button class="btn" id="next">Lanjut</button></div>
+  </div>
+</div>
+
+<!-- hasil -->
+<div class="ov hidden" id="end">
+  <div class="card wide">
+    <h2>Misi selesai</h2>
+    <p class="sub" id="endWho" style="margin-bottom:4px"></p><p class="err" id="endWhy" style="margin:0 0 8px"></p>
+    <div class="big" id="endScore">0<small>/100</small></div>
+    <div class="res"><div><b id="eB">0</b><span>Benar</span></div><div><b id="eS">0</b><span>Salah</span></div><div><b id="eC">0</b><span>Tertangkap (−2)</span></div></div>
+    <p class="sub" style="margin:0 0 6px">Kode hasil untuk guru: <span class="code" id="kode"></span></p>
+    <div class="row"><a class="btn hidden" id="kirim" target="_blank" rel="noopener" style="text-decoration:none">Kirim nilai ke guru</a><button class="btn" id="copy">Salin hasil</button><button class="btn alt" id="copyRow">Salin baris Sheets</button><button class="btn alt" id="again">Main lagi</button><button class="btn alt" id="out">Keluar</button></div>
+    <div class="err" id="copyMsg" style="color:var(--ink-2);margin-top:8px"></div>
+    <div class="author"><img src="data:image/jpeg;base64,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" alt="Foto Amir Maksum, S.Pd"><div><small>Autor biografi</small><b>Amir Maksum, S.Pd</b><span>Guru Projek IPAS<br>SMKN 1 Bulakamba</span></div></div>
+  </div>
+</div>
+
+<div id="nogl" class="hidden">Peramban ini tidak mendukung grafik 3D (WebGL). Coba buka dengan Chrome terbaru.</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+'use strict';
+const SISWA={"Agribisnis Tanaman 1":[["ADELIA NURAHMAWATI","626959294843845","9911"],["AFIFAH NURAENI","8691006554265335","9912"],["ANGGA FADILAH","3575818382805615","9913"],["ANGGUN PUSPITASARI","3288791629579543","9914"],["ASYIFA KHULIL KHAQO","1150075385628413","9915"],["CAHAYA FERLITA PUTRI","561086737374478","9916"],["CHANDRA MAHARDIKA","2337073479051335","9917"],["DEDE ANGGRAENI","8400734386812646","9918"],["EKA NUR SAFITRI","1010498764816215","9919"],["GALING DIYAR BAHERAMSYAH","1757729517286707","9920"],["GEBY WISMA AMALIAH","8192075174277524","9921"],["GRESIA FIRLI","4091618730184170","9922"],["LAELA NURUL KHUSNA","7737801746920443","9923"],["LETISYA RATU OCTAVIA","2976794344975083","9924"],["LINDA KAROMATUNNISA","4550881458057504","9925"],["MARSYA FITRI NAISYA","5510310925826304","9926"],["MAURA AULIA SUGIARTO","752312199859545","9927"],["NAILA IDZA ATIKAH","1327330016601335","9928"],["NIAS ZATA AMANI","3884370927332817","9929"],["PUTRI NABILA","2715568572393293","9930"],["RAFI NUR MAULANA","272406527991516","9931"],["RI'AYATUN NUFUS SEPTIANA","734969375691435","9932"],["RIZQIYATUS SOLIKHAH AZZAHRA","7111691367746939","9933"],["SELLY UTAMI","6184828315901842","9934"],["SILVI WULAN RAMADANI","3391379511304279","9935"],["SUPRIYANTI","4950173856213127","9936"],["SYABILA NURFAJRIYAH","1058932121626740","9937"],["SYAHRIL DWI HARYANTO","6827550427977868","9938"],["SYARIFAH DWI RUBIYANTI","2495992306645306","9939"],["SYIFAURROKHMAH","8503725803729672","9940"],["THALITA HASNA HAFIZAH","5887289271473539","9941"],["TIA PUTRI RAMADHANI","3381376042043957","9942"],["TUBAGUS MUNZIAT CHICO","1358702684849104","9943"],["WIDYA AMELIA","7235729162383212","9944"],["ZAHRA AMELIA PUTRI","2991623839146771","9945"],["ZAHRA ANGGRAENI","6259601711963138","9946"]],"Agribisnis Tanaman 2":[["ABI BAKRI SIDIK","8350685460735717","9947"],["AHMAD AL FAJAR","8073157709166736","9948"],["ALIYA AZZAHRA","1013377968373226","9949"],["AMIRA FATTAHU RIZKI","825431252279617","9950"],["ANDI FAUZI AZIZAM","114473253049715","9951"],["ANGGRAINI HALIMATUH","7867959634448210","9952"],["AYU NAZILATUL MUNAWAROH","3993299215731368","9953"],["BAGAS DWI SAPUTRA","455675593173339","9954"],["CAHAYA REGINA PUTRI","2773887538708592","9955"],["CHLARA DWIANA FIANTIKA","6261844080047000","9956"],["CIKA AMANDA HERLIANI","8250482572507690","9957"],["CINTIA NINGRUM","6508655681932166","9958"],["DEA RATNA SARI","8967068049833385","9959"],["DENDI AGUS SETIAWAN","4195470276866548","9960"],["DIYAS ISTIANATUL MAULA","1481567305124883","9961"],["GADIS ALFA REZA","4351724947881856","9962"],["INDAH PUTRI KHOLISOH","8899162527168206","9963"],["INTAN PERMATASARI","7078549244226239","9964"],["IRMA RAMADANI","6937701071994718","9965"],["KHALISYA NURUL AZIZAH","4327812571994205","9966"],["KHOLITA OKTAVIA PUTRI","3696769181772004","9967"],["KHUSNATUN NAFILA","6781410731982346","9968"],["LINDA NUR AISYAH","8921097900895958","9969"],["M HIBNU ABDILAH","6122225500121749","9970"],["MEGA RISKI AOLIA","6539140406694539","9971"],["NAYLA OKTAFANI HANIFATUZZAHRA","1525362964638304","9972"],["NAZWA AYNUR ROHMAH","5101462597949900","9973"],["REFI REGINA RIAN PUTRI","1514241196260771","9974"],["RERE MARISKA","1377063083314472","9975"],["REVALINA","1079285699608888","9976"],["RIRIN ANGGRAENI","2870000604024189","9977"],["RIRIN PUSPITA SARI","7977939348426365","9978"],["SITI NUR KHOLIFAH","5541685483819040","9979"],["VITA NUR RAHMADANI","270314422528188","9980"],["ZAYYINI HALWA EL MUTI'AH","7445022276918600","9981"]],"Nautika Kapal Penangkap Ikan 1":[["ADAM SETIAWAN","8848527202897495","9982"],["AHMAD ALFAJAR","5517822224696608","9983"],["AJI FIRMANTO","1869969519849603","9984"],["AKHMAD FAHAR","88869364596975","9985"],["ANDRE FIRMANSYAH","1310605725450313","9986"],["ANGGI ANGGORO SAPUTRA","4126795340536947","9987"],["ARYA DITA PUTRA ATMAJA","1918015524404017","9988"],["CACA ANDIKA","4863305847963883","9989"],["EKA DITIYA YOGA PERMANA","343831510286884","9990"],["IBNU KHOIRUN NASIKHIN","518995935757512","9991"],["IQBAL KHOIRUL AZZAM","2582542379016811","9992"],["JULIYAN MUHAMAD RAGIL PUTRA","795819636334102","9993"],["KARIRI","763806583355498","9994"],["KHASAN","949184019076424","9995"],["M. ARDIANSYAH","610220503178727","9996"],["M. FATKHUR RIZKI","8791798364346584","9997"],["M. NAUFAL ARDAN AL FARIZI","6932600257213955","9998"],["MIFTA SILVIANA","983948459582345","9999"],["MOH. FARIZ AL KHAZZAMI","7967509719994114","10000"],["MOH. GILANG PRASETYO","2806427628164652","10001"],["MOH. NOOR ROZIYANTO","4153677145928465","10002"],["MOHAMAD IBNU AKBAR","2589064809923852","10003"],["MOHAMMAD EFAN PRATAMA","5362607471939328","10004"],["MUHAMMAD ALTHAF ALFAREZA","3468046888635077","10005"],["MUHAMMAD ARRAFI","5228958921320630","10006"],["MUHAMMAD SHODIKIN","2512396948951834","10007"],["MUHAMMAD YUNUS AL ARIF","4910468266248328","10008"],["NANANG WIJAYANTO","6667861556038898","10009"],["NAZMA HAYAT AGUSTIAN","8375967179722997","10010"],["NURUL ADI RIZKI","6889556851503730","10011"],["RIDHO KEYTHAMI","5788324565576099","10012"],["RIZKI RIYANTO","4767593143318767","10013"],["RIZKI SANTRIO PUTRA","7158518871172535","10014"],["RIZKI WINDRA CAHYONO","564678579964449","10015"],["RYON PURI GALENO","6170839193359375","10016"],["TRI PRABU WIJAYA","7045986752017457","10017"]],"Nautika Kapal Penangkap Ikan 2":[["ADE SYAFITRA","2139279347453646","10018"],["AKBAR ABDUL MAULANA","3682306320052730","10019"],["AKHMAD MAULIDA","8193545403365048","10020"],["AKHMAD SEPTIAN RAMADHANI","1243307207429957","10021"],["ARGYADWIPA HELGA SYANDANA","1462617566167866","10022"],["AZZAM FARIS SYAFAAT","4912867077157976","10023"],["FRADISKA ULIL AMRI","7103508282693825","10024"],["GUSTI ESA RAMADHAN","2039580433306555","10025"],["HAIKAL MIFTAKHURRAKHMAN","3788386045358074","10026"],["IBNU QUR`ANNUR ISLAM","6308582852640193","10027"],["IHYA FEBBY MAULUDY","3292849513998230","10028"],["KHAMIDULLAH LAITS","3712208507084060","10029"],["KURNIAWAN SANDY","7569906631133804","10030"],["M. FIKRI MAULANA","3927973967611754","10031"],["M. RIZKI SAPUTRA","5709385501086442","10032"],["MELVIN ALIF AZAKY","8987898790690760","10033"],["MIFTAKHUL FANAN","644031459603056","10034"],["MIFTAKHUS SALAM","4214289432275789","10035"],["MOH. FAIS ROMADHON","8713761450816953","10036"],["MOHAMAD RAFA MUZAENI AL HANIF","5663768937546372","10037"],["MUHAMAD RASA ASODIQ","3911703627682499","10038"],["MUHAMMAD RAFA FAUZI","7942238342195514","10039"],["MUSTOFA WAKHYUDIN","3748643479424198","10040"],["NATASYA RAMADHANI","547772974796597","10041"],["NAUFAL MAULIDDINA RASYIQ","5703102954780568","10042"],["NIZAM FERNANDA MAULANA","320547432355912","10043"],["NIZZAM ARAFAT","1250075910919146","10044"],["REVAN AJI ANUGERAH PRATAMA","760184045442196","10045"],["RIZKI NUR AFAN","4611149517829782","10046"],["RIZKI RAMADHAN","2019640872745091","10047"],["SAPRIYANTO","2736794826822921","10048"],["SATRIA ATA KELANG","2201009472060425","10049"],["STEVEN ALVIANO","3653872615107443","10050"],["TEGUH WALUYO","4557852687188256","10051"],["WAWAN ANDRIYANTO","3444622929392845","10052"],["YOHAN ARDIYANSAH","3040301975012409","10053"]],"Teknik Elektronika 1":[["AFIFA RAFANIA","5143313127478752","10054"],["ALIF NUR LATHIFAH","7279315010233484","10055"],["AMANDA JIDDANI FADILLAH","4039937270844840","10056"],["ANDIKA NUR ALAMSYAH","3245564058016007","10057"],["ARYA MAULANA SAPUTRA","1830864174095723","10058"],["BILQIS PRASETYO","7944178490446177","10059"],["BUNGAH HIASANI","2832141186943344","10060"],["CACA DIAN PRAMUDITA","2684709668009445","10061"],["CHITA ADELLIA PUTRI","1801966529691657","10062"],["DELA ENJELIKA PERMATA","8189962271735147","10063"],["DEVI FEBRILIANTI","5102362336126965","10064"],["ELVINA AZALIA WIJAYA","3746778218340597","10065"],["FARAH AULIA PUTRI","5761958054278066","10066"],["HIDAYAH NURUL ISLAMI","8120129502332410","10067"],["JIHAN NUR ANNISA AZZAHRA","6594383650196956","10068"],["KHESAH RIA ANDINI","3143076635382128","10069"],["LIVIA WULAN SAGITA","6207732752182516","10070"],["M. ALFIN SYAUQI","1181743862528400","10071"],["MAGFIRA ISNAEN MAULIDA","4167984747076630","10072"],["MANIKA FAIDAH HASNA","2522151368881342","10073"],["MELVANI RAHMAH MELDIANGGA NOVANI","3500423355184053","10074"],["MUHAMAD ALFAN ALDI AL FATAH","1410170851293616","10075"],["MUHAMMAD HAIDAR'AFFAN","1440293956175071","10076"],["MUHAMMAD RIFKI RAHMAN","2078680671917250","10077"],["MUHAMMAD ZAMMY ANASSYAH ZAIN","4250905769115877","10078"],["NABILA RAHMADANI","2044618171425798","10079"],["NAJWA FARKHANAH","961233363572616","10080"],["NUR RAHMAWATI DEWI","2913324179841680","10081"],["RAHMA NUR AENI","2189295041033386","10082"],["RASTI KUMAEROH","6859796787356070","10083"],["RIJASNI MULYA TRIJATA","2242298028976054","10084"],["SUTANTO ADIGUNA","2767323009240598","10085"],["SYAEFUL MAULANA","8657269633812610","10086"],["TRI WAHYU NINGSIH","2280455894976670","10087"],["VIRLY TRISNAFIAH","8403975965835347","10088"],["WELIN JULIA WATI","5438885263932360","10089"]],"Teknik Elektronika 2":[["AHMAD REFAI","8661438750138566","10090"],["ARYA BAGUS PRATAMA","1107551217604116","10091"],["ASHLIYATUL ASASI","4867023369429681","10092"],["AYNUN AGUSTIN RHAMADANI","1669118605569558","10093"],["AYU WIDI ARUM","8362382518522648","10094"],["BUNGA ARUM PRATIWI","8557191967111433","10095"],["CHIKA PRATIWI","2367371989357709","10096"],["DESTA NANDA ARDIANSYAH","2644191757790012","10097"],["DEVI IKA OKTALISTIANI","7605844457353299","10098"],["DINI HIDAYATI OLIFIA","7716581132172225","10099"],["ESA AL VAIKHA AINNUR ZAKIRA","5101569691757750","10100"],["FIDNAN QOIDURRAHMAN","2470269420864842","10101"],["FUJIYANAH","6499110452319689","10102"],["HANNAH MUNAZAH","8385657243255059","10103"],["JAMILAH RAFIF LUTFIA","5239063576342504","10104"],["KHOLIFAH","6464519931792688","10105"],["LU'LU HANIFAH","3002022528188402","10106"],["M. ADEN ZELLANI SAPUTRA","7423936701523240","10107"],["M. A'INUR ROFIQ","4335791948551165","10108"],["MANDA CAHYA UTARI","3041559812751800","10109"],["MIA MINHATUL MAULA","5321900746533830","10110"],["MUHAMAD ARFAN","691169543593294","10111"],["MUHAMAD YUNUS","1059800508628901","10112"],["MUHAMMAD NABIEL","8803206740112780","10113"],["MUHAMMAD NUR RAFI","4457110616245933","10114"],["NAYLA NUR AZIZAH","1373411976347031","10115"],["NOVALIYA DUWI AZAROH","1322864961539389","10116"],["NUR AULIA ASSIVA","7781491529004207","10117"],["PUTRI DWI AZZAHRA","1878077289830502","10118"],["RATU ARINAL HAQ","1996420833137682","10119"],["RHENIRA ALFIASY RAMADINA","848186499603121","10120"],["SAKHI NAFISAH AULIA","3438562690869152","10121"],["SHEIR LYTA FIERA MONIKA","7877890029585571","10122"],["SYIFA ISTIANUR MADINAH","2914042771313989","10123"],["TRI EKAWATI","6022548917546819","10124"],["WULAN SEFTIA FITRI ANDINI","6578183392877344","10125"]],"Teknik Ketenagalistrikan 1":[["AHMAD ULIL AZMI","1561667794487154","10126"],["ARDINI KHAERUN NISA","2800736455742225","10127"],["AYU OKTOVIANI","518191700974694","10128"],["DIVA CITRA LESTARI","4595626454658127","10129"],["DZIHAN ALMAS GHOLIYAH","4216022697062495","10130"],["EZZA HAFIFAH DELA","6092913012207263","10131"],["FAATIH RISQI MAULANA","2683812588865568","10132"],["FITRI AGUSTIN","2654592472079939","10133"],["IBNU FATHIR SHIDDIQ","3610041644403605","10134"],["IRVAN CANDRA KIRANA","8298098963976801","10135"],["KATON BAGUS MUHAMMADINA","7615269396890148","10136"],["KHEYZIA RATU NURKIRANI","4787150625394603","10137"],["KRISNA HUSNI MUBAROK","4135384252746313","10138"],["LANGIT CANDRA PURNAMA","6319483914532927","10139"],["LIFIANA RAKHMAH","4063100706390604","10140"],["LINTANG PURWANTI","263994594224373","10141"],["M. HILMI AR RAFI","4551125134248707","10142"],["M. NAUVAL IRWANSYAH","6500265701050151","10143"],["M. RUSYDAN NAFKHAH ALFAZA","658118832677402","10144"],["MOHAMMAD IDRUS ZAMALUL LAIL","8327335990889195","10145"],["MUHAMMAD RIZKY FALARI","7331906619598111","10146"],["MUHAMMAD SAMHAJI","6560095743684600","10147"],["MUKHAMAD DICKY ZAM ZAMI","8661561633109823","10148"],["NAFIU NURUL FIKRI","23723705439575","10149"],["NI'MAH MAISUROH","8363442636431675","10150"],["NURUL HIKMAH RUDIYAH","3942991516237827","10151"],["RAHMAT IRAWAN","4968312066842803","10152"],["REYHAN ILHAM HABIB","7677259442630425","10153"],["RIZKI ADITIA PERMANA","1402710901021654","10154"],["SALPIYA","3314559687041340","10155"],["SELLA AYU NINGSIH","3111644338925095","10156"],["SRI DEVI","4987804064218946","10157"],["TABA AL'KHOERON","6364289654159117","10158"],["TRI ANANDA ROKHMATUL RIDHO","8017000372520871","10159"],["VEA NOER AQIFAH","4927548587507028","10160"],["YUDA PRATAMA","1820950357001833","10161"]],"Teknik Ketenagalistrikan 2":[["ADAM MOESLEY PRATAMA","4859770840380780","10162"],["ANINDY NESYA ALFIYAN","3916159258577475","10163"],["ARJUNA AZKA SEPTIANO","4466338741025373","10164"],["BAKHRIYAH","977105936249410","10165"],["BAROKAH NOVALIA","3168235281504774","10166"],["DAMAR CHRISTIAN","1728018813343410","10167"],["ERIK KURNIAWAN","7504158114708438","10168"],["FADHLI PUTRA PRATAMA","804618504537076","10169"],["FAISAL NURHAK","8799262475754468","10170"],["GHANI AMJAD NURDIANSYAH","3491253959569398","10171"],["GINA KHAYATUL AMAROH","8864298786870845","10172"],["KEYLA DWI ADINDA PUTRI","6465361189327688","10173"],["KHAIRA ZAHIRATUN NAFIA","1621924921379789","10174"],["KHOERUL ANAM","3076378363534879","10175"],["KHUSNA SABILAL ULYA","2482119715104639","10176"],["MOHAMMAD WIYAR WINANTO","7529434593911230","10177"],["MUHAMAD ARDI MUSTAQIM","1842648263539911","10178"],["MUHAMMAD IBNU AFDHA","95970249852488","10179"],["MUHAMMAD RAFFA AZQI PRATAMA","5976722458075395","10180"],["MUHAMMAD REIZAL","6846970719449473","10181"],["NAYLA ASYIFAH","7735963898838573","10182"],["NINDY RESTU MAULIDIA","48247682037869","10183"],["PUTRA ANDIKA PRATAMA","325466822101349","10184"],["PUTRI AYU NISAH","1866199968271221","10185"],["QURROTUN AENY","2907282344384938","10186"],["RENI SILVIA PUTRI","5077172799860451","10187"],["REZA ADITYA PRATAMA","4641041107290080","10188"],["RIRI MAULIDA FEBRIYANTI","2984571510457705","10189"],["SAKTI FATURROKHMAN","2090183894852356","10190"],["SITI ROISYAH","5030066120878962","10191"],["SYUFA HARRY FEBRIANSYAH","6430163457032555","10192"],["VITA NICKY APRILIA","5809879885161673","10193"],["WILDAN RISKI DWI PRASETYO","4456862525866521","10194"],["YULLIYANA RISWANDA","2270735536562054","10195"],["YUNUS LUKMAN HAKIM","1340574611728394","10196"]],"Teknik Otomotif 1":[["AFI ILIAS","5534629375954794","10197"],["AIS ARDIANSYAH","2409829163213368","10198"],["ANBIYA RESTU MEILUPIANA","1919244151501487","10199"],["ASHZAR SYAPUTRA","3799427597789065","10200"],["BIMBIM","2113615904324155","10201"],["CHIKI HARDIANSYAH PUTRA","4175177395155853","10202"],["DIMAS SAPUTRA NUGROHO","3250407987444402","10203"],["DWI KRISNA ALFARIZI","862844290949993","10204"],["FADIL MUHAMAD","4157552029950917","10205"],["FAIZAL NUR ROKHMAN","8207570382495726","10206"],["FAQIH ZAKI HARMANI","7655367236534785","10207"],["FARIS HAIKAL MUBAROK","726141741023179","10208"],["FATIMATUN AL MAGHFIROH","7878833271897408","10209"],["FITRI NUR AINI","4630764036148888","10210"],["HAFIZ NAAFI","3807432027309663","10211"],["HILAL ARKHAN MAULANA","7970791992303045","10212"],["ILYAS EZA RAMADHAN","6593615490815509","10213"],["M. REVAL ADHISTI PUTRA","1461415292253302","10214"],["M. SLAMET NUR AZAM","296314945417736","10215"],["MICHAEL ALEXIA","721022437169471","10216"],["MOHAMAD SUTRISNO","7555216097399303","10217"],["MOHAMMAD GIBRAN RAMADHANI","3007597714764851","10218"],["MOHAMMAD NUR ISKANDAR","8862125517884548","10219"],["MUHAMAD FAIZ MAULANA","1378398940021766","10220"],["MUHAMAD FIKRI MAULANA","2393214535749858","10221"],["MUHAMMAD RIZQULLAH","6691238178058116","10222"],["MUHAMMAD YUSUF MANSYUR","4828270653158150","10223"],["NADILA HAJARUL ASWADITA","6677300997448220","10224"],["PADIL ARTA DINATA","8587220983266702","10225"],["PASHA DWI SETIADI","6901974482777838","10226"],["RANU ABDUL JAELANI","8653739160555416","10227"],["RIZQI KHOERON AMIRIN","7731255707533669","10228"],["SUGENG SETIAWAN","5569022044258286","10229"],["SYAPUTRI ARRIZKI ASIH","1106050514157340","10230"],["UMAR FADILLA","3269737134298046","10231"]],"Teknik Otomotif 2":[["AHMAD NASRUDIN","1921126947967233","10232"],["AHMAD SYAHRUL MUBAROK","4216803023944126","10233"],["ALIF MUHAMMAD ALFAN","1714957904018922","10234"],["ALVENIO ABDI KIANNA","8079836423021319","10235"],["ANANDA CHOIRUL FAIS PUTRA FITRIANTO","7839758386583842","10236"],["ANISATUL MUKHAFADHOH","4401031722630174","10237"],["ANUGRAH SEPTIAN SAPUTRA","1432282756100142","10238"],["BADRI ALIM MUSYAFFA","1009309189475285","10239"],["BAGAS OCTA ARMANSYAH","6162557735791219","10240"],["BINTANG KUSUMA","3285380761256787","10241"],["CERLANG KRESNA DINATA","6125376922161957","10242"],["DEDE YAHYA","4965020088051703","10243"],["DEVIA NURUL ANISA","3978342732230366","10244"],["FAHMI AKBAR","276452142357289","10245"],["FATIKHUL NUR SALIM","2135758285631030","10246"],["GABRIL KURNIAWAN","290213896571472","10247"],["HAIBIL AIRUL SAFRINO","3977417644495916","10248"],["JA'FAR SHODIK","178909373336303","10249"],["KHAERUL OKTRINDA PRATAMA","8047729009670433","10250"],["LULU IEL NAZIFA","4977757094490527","10251"],["M. FAJAR SUPRIYANTO","5581959450872564","10252"],["M. IRFAN AENURROFIQ","2611059064323769","10253"],["MOH. ARRAFKA RAMDHANI","669396417300417","10254"],["MOHAMMAD ABEL ALMALIQ","5909486700559201","10255"],["MOKHAMAD IKRAM PRAYATA","8159085267067195","10256"],["MUHAMMAD FACHRI AINURROHMAN","6667742724519578","10257"],["PANJI ROHMAN ALI","4200888627448695","10258"],["RAYKHAN KHAERUL ZUHRI","6688886644037717","10259"],["RIZKY MAULANA","6070291231704074","10260"],["SAKINAH AMBAR RANI","8560022413180970","10261"],["SIFANI DWI INDAH INTANIA","1821092194750635","10262"],["TEGAR HERMAWAN","1651461393507885","10263"],["VALIANT NOAH AL ZAHEN","5495026036703501","10264"],["WAHYUDI PRATAMA","2071410672323243","10265"],["WIWIT KISNANDAR","1854357475958579","10266"]],"Teknik Otomotif 3":[["AHMAD YANUAR AL GHIFARI","4750754985277057","10267"],["ALFAN MUHAMMAD ZAINAL","8330763016958491","10268"],["BARA PANJI RAMADHAN","4599796983553003","10269"],["BREGAS AJIMATUKO","1445423554966088","10270"],["BRYLLIAN SATRIA ARIEF","7271212398397725","10271"],["DERBY KURNIAWAN","6987820388056863","10272"],["DWI CANDRA NOOR MALA","4035387523800712","10273"],["FAHMI MAULANA PUTRA","1935682902681214","10274"],["FAIZ HIRZI RAMADHAN","1423376249447080","10275"],["FATYA TRI ANGGITA SARI","5570120895580793","10276"],["GUNTUR YOGA MAULANA","2466084967509352","10277"],["KHILMAN MUHAMMAD","8156167661475077","10278"],["KHOERUL FAJRI","6423641521326754","10279"],["M. ALVIAN ADI PRASETIO","3090096701059268","10280"],["MOHAMAD ALI MAFTUKHIN","3749312994692331","10281"],["MOHAMAD IBNU SINA","3225271183458615","10282"],["MUHAMAD AINUL HAQ ILMAL YAQIN","6439890822628632","10283"],["MUHAMAD LUTFHIE ZAKI ZAIDAN","3578062900936135","10284"],["MUHAMMAD AGUS WAHID","7619229928589689","10285"],["MUHAMMAD FADIL SAPUTRA","7091921909894783","10286"],["MUHAMMAD WAHYU AL FARIZI","3463296786221802","10287"],["NAZRIEL FEBRIYANTO PUTRA","3272084858162109","10288"],["PRADANA SELO PRAYUDA","7161607340895957","10289"],["RADHITYA ILHAM APRIANTO","2580575209849268","10290"],["RASYA WIBAWONO","61524327820576","10291"],["REY VALEN MAULANA","5852174715523263","10292"],["RISKA MELIA SARI","8774641194205766","10293"],["RIVAL FAUZI PRATAMA","7985685652509761","10294"],["SAPUTRA ADITTIA","8976062348119412","10295"],["SASQIA NAJMA AFIF","6977169119479915","10296"],["SYAFA KAMILATUN KHUSNA","5735830693706133","10297"],["VENUS ERLANGGA","4123486299048032","10298"],["VITA FEBRIANIS","4463458073180830","10299"],["YUSUF AL FAQIH","6849847027597277","10300"],["ZAKY JAMALUDIN","3647836978002235","10301"]],"Teknik Otomotif 4":[["ADLIN ALFIN JUNIAN","2297446658091048","10302"],["AKHMAD FAUZAN","5249316063700007","10303"],["AKHMAD YUNUS","984254304639607","10304"],["ALDIAZ IRFANNY","3553002165641264","10305"],["ATAYA FIKRI KUN ZAMZAMI","2205495214766393","10306"],["DHIKI AL ASBI","8517302224411945","10307"],["DIMAS ALGIFAHRI","6803723501285735","10308"],["FAHRI AKBAR ALBANI","6488088376717237","10309"],["GILANG RIFKI RAFAEL","3230162415585805","10310"],["JAKA SEFNUARI","4059714088715301","10311"],["KISAR MAULANA SIDDIK","631539060739725","10312"],["M. TEGUH APRIANTO","6778402301982318","10313"],["M. ULIN NUHA ALFAUZANY","280478451760634","10314"],["MARSYA AULIA PUTRI","3206975581311109","10315"],["MOH. BAGIR","1541195130249212","10316"],["MOHAMAD FATURROKHMAN","4597054784731306","10317"],["MOHAMMAD KHOERUL AZZAM","4832045018515935","10318"],["MOKHAMMAD RADIF ALFAREZI","6703369753616205","10319"],["MUHAMMAD AINUN NAJIB","2293821819027113","10320"],["MUHAMMAD AJI MUSTOFA","2752420370799724","10321"],["MUHAMMAD CHERUL AZULFA","4773524054995695","10322"],["MUHAMMAD HUSEIN NASRULLAH","8218985918234916","10323"],["MUKHAMAD FATUR ROKHMAN","5038510373409015","10324"],["MUKHAMMAD LABIBUL AFNAN","8067040886063684","10325"],["NUNI WIJAYANTI","3311389346353431","10326"],["RAFA ABDI WIRATAMA","3919648243418728","10327"],["RAFFA FAJRI NURRIZKI","3535541740270164","10328"],["RANGGA PRASETIO","1985102052890568","10329"],["RAYSANDI","5218339100464868","10330"],["RHINO DWI YULIANTO","7758883920411081","10331"],["RIFA NADYA ULYA","6221457908356167","10332"],["RISKY ONI SANTOSO","8306223721645516","10333"],["SATRIA PUTRA PRATAMA","144154500977302","10334"],["SEKHU ADITIA PRATAMA","2233040927156238","10335"],["SYABILLA OKTAVIANI VIRGINIA","4232763989534216","10336"],["TUBAGUS NASIRI","7028254342315495","10337"]],"Teknik Otomotif 5":[["ADE PRASETYO","6642182527166433","10338"],["AGHZIAN GALIH RAMADHAN","1014257443198147","10339"],["AKHMAD FATAN AL GHOZALI","4164958187220230","10340"],["ANDI SAPUTRA","6361234840885192","10341"],["ANDIKA ARMAN YULIANTO","458672580089352","10342"],["ANTON PUTRA ALFINO","6162378097651678","10343"],["ARDIAN EZA SYABANA","2693544413450619","10344"],["BIMA FEBRIANSYAH SUMIARSO","6498491272888723","10345"],["CITRANTI ESTINING TYAS","3264613271614450","10346"],["DEAS PERMATA OKTAVIAN","7520653949028059","10347"],["DIMAS ADI PRATAMA","7122000381205755","10348"],["DITA PUTRI KINANTI HARTANTO","209616644812749","10349"],["FAJAR RAHMAT EFENDI","7283811372737964","10350"],["FARHAN NGABDILAH","1663433249573768","10351"],["FARKHAN APRIANSYAH","8945202992877511","10352"],["IBNU ROHMAN FAJARUDIN","5347566423584999","10353"],["M. HAFIZ NURIMAN","4059559262245319","10354"],["M. MUIZ RAMDANI","2593065883216145","10355"],["MAULANA HIROS ANWARI","5407418683917586","10356"],["MOH. RIFKI APRILIO","2278075482988541","10357"],["MUHAMAD IKHSAN MUBAROK","6180148419597164","10358"],["MUHAMAD NALA TOFIQIR ROHMAN","5775226915445572","10359"],["MUHAMMAD ALFATIR MUZAKHI","2948450916543022","10360"],["NAUFAL SABILILAH","1468823756712311","10361"],["NIZAM FIRMANSYAH","4126510649618289","10362"],["OLIN DOLAR NURIZQI","2241359294619047","10363"],["PRIA MITRA","8867949197900555","10364"],["PUTRI SAHRINI PRATAMA","5549900156223555","10365"],["RAFY ARDIANSYAH","6144940084109665","10366"],["RAMADHAN NURZAMAN","7701600506629851","10367"],["RAMZI ABDUL ROZAK","1038539726279991","10368"],["REFI ADITIA","5929891276043873","10369"],["ROBI IRHAMNI","7774729566906996","10370"],["SATRIO FAHREZI UTAMA","2123855673504527","10371"],["WAHYUDI AJI SAPUTRA","6178226464874322","10372"],["ZIDDAN SYAIF AL MUFARIZ","8556821366345435","10373"]],"Teknik Otomotif 6":[["AJI PRANOTO","3977406538984109","10374"],["AKHMAD SAHRUL GUNAWAN","7248723784788122","10375"],["AKHMAD TOFANI","2190306684709706","10376"],["AL FATAH RAHMATULLOH","7770169970130961","10377"],["ALI MARDIYANTO","2619067723620180","10378"],["ARYA AZMI FAIRUZ","3946242957462640","10379"],["ARYA ERLANGGA DARMAJA","411866579388439","10380"],["BAHTIAR NUR FAHMI","3432516877187715","10381"],["BAMBANG RIZQIANA","7228270599459046","10382"],["DINAR FAUZIYAH TU'SANI","5395203128003354","10383"],["FABIAN KHOIRUL ANAM","1826720686600203","10384"],["FAJAR KURNIA AJI","7209701780686749","10385"],["INE MUTIA NABILA","949522589531583","10386"],["JENUDIN","493409020988377","10387"],["LAILATUL NAZMAH","610697634666673","10388"],["LISA OKTAVIANI","6775317287213738","10389"],["M. SAEFUL ANWAR","4047399086428811","10390"],["MOCH. KHOIRUZ ZADIT EFENDY","4421531448591880","10391"],["MOH.RIDHO AL'MUSYAFA","6668069475166113","10392"],["MOHAMAD IRFAN HAKIM","7862318740300677","10393"],["MUHAMAD FURQON","406374286521219","10394"],["MUHAMMAD FAHRUL RIZAL","7746422712472687","10395"],["MUHAMMAD RIZKI ASFAR","8528800376903916","10396"],["MUKHAMAD AFANDI","6904124415896385","10397"],["NANDA HAFIZH BADRROHMAN","7237665498883080","10398"],["PUTRA ABDULRAKHMAN","6657940222960960","10399"],["RAENALDI DZAKI PRATAMA","8590067702726654","10400"],["RAFI ULIL ALBAB","2399617627204654","10401"],["REYHAN CANDRA FEBRIYANTO","6414412563558555","10402"],["RISKI ANWAR MAULANA","4591992818177461","10403"],["RIZAL HIKMAWAN","111976399254752","10404"],["RIZQI UMAM","1156834917835735","10405"],["SOGI ARDIANSYAH SOBIRIN","4896758690036797","10406"],["WILLIANDO PUTRA PRATAMA","1210330470864682","10407"],["WISNU DWI PUTRA","5234277600679522","10408"],["ZIDAN ILHAM HAKIM","4101375928623379","10409"]]};
+const SOAL=[{"q":"Di suatu ekosistem sawah, populasi katak mengalami penurunan drastis akibat perburuan liar untuk dikonsumsi. Dampak langsung yang paling mungkin terjadi pada rantai makanan di ekosistem sawah tersebut adalah...","o":["Populasi padi meningkat pesat karena tidak ada yang memakan","Populasi belalang meningkat pesat dan populasi ular menurun","Populasi elang meningkat karena banyak mendapatkan mangsa","Populasi ular meningkat karena bersaing dengan belalang","Populasi tikus menurun karena kekurangan sumber makanan"],"a":1},{"q":"Perubahan energi yang terjadi pada saat seseorang menyalakan senter menggunakan baterai adalah...","o":["Energi listrik → energi kimia → energi cahaya","Energi kimia → energi listrik → energi cahaya","Energi gerak → energi listrik → energi panas","Energi kimia → energi panas → energi bunyi","Energi potensial → energi kinetik → energi cahaya"],"a":1},{"q":"Sebuah bengkel otomotif ingin mengurangi tagihan listrik bulanan serta beralih ke energi yang lebih ramah lingkungan. Atap bengkel tersebut memiliki luas yang cukup besar dan berada di daerah yang mendapat sinar matahari melimpah sepanjang tahun. Solusi pemanfaatan energi terbarukan yang paling tepat dan efisien untuk diterapkan oleh bengkel tersebut adalah...","o":["Membangun kincir angin di dalam ruangan bengkel untuk menggerakkan kompresor","Memasang panel surya (solar cell) di atap bengkel sebagai sumber listrik mandiri","Menggunakan generator berbahan bakar solar secara terus-menerus selama jam kerja","Membuat bendungan air di sekitar bengkel untuk pembangkit listrik mikrohidro","Memanfaatkan panas mesin kendaraan yang diservis untuk memanaskan air"],"a":1},{"q":"Komponen abiotik yang sangat memengaruhi proses fotosintesis pada tumbuhan hijau adalah...","o":["Cacing tanah, bakteri, dan jamur","Cahaya matahari, air, dan karbon dioksida","Oksigen, serangga penyerbuk, dan humus","Suhu udara, mikroorganisme, dan oksigen","Kelembapan udara, gulma, dan unsur hara"],"a":1},{"q":"Sebuah motor listrik pada mesin bubut memiliki daya sebesar 1.500 Watt dan dioperasikan selama 4 jam setiap hari. Jika tarif dasar listrik adalah Rp1.500,00 per kWh, biaya listrik yang harus dikeluarkan khusus untuk mengoperasikan mesin bubut tersebut selama 1 bulan (30 hari) adalah...","o":["Rp90.000,00","Rp180.000,00","Rp270.000,00","Rp360.000,00","Rp450.000,00"],"a":2},{"q":"Hubungan interaksi antara ikan remora yang berenang di dekat ikan hiu untuk mendapatkan sisa-sisa makanan tanpa merugikan maupun menguntungkan ikan hiu disebut simbiosis...","o":["Mutualisme","Parasitisme","Komensalisme","Amensalisme","Kompetisi"],"a":2},{"q":"Limbah cair dari sebuah pabrik tekstil dibuang langsung ke sungai tanpa melalui proses pengolahan (IPAL). Beberapa minggu kemudian, ditemukan banyak ikan mati dan air sungai berubah warna menjadi keruh serta berbau menyengat. Analisis penyebab utama kematian ikan-ikan tersebut berdasarkan konsep ekosistem adalah...","o":["Ikan tidak dapat beradaptasi dengan suhu air sungai yang menjadi terlalu dingin","Zat kimia beracun dan berkurangnya kadar oksigen terlarut (DO) dalam air akibat limbah","Meningkatnya populasi predator alami ikan di dalam sungai tersebut","Tumbuhan air tumbuh terlalu subur sehingga menutupi seluruh permukaan dasar sungai","Air sungai mengalami proses penguapan yang sangat cepat akibat limbah cair"],"a":1},{"q":"Berikut ini yang termasuk ke dalam kelompok sumber energi tidak terbarukan (non-renewable energy) adalah...","o":["Angin, air, dan panas bumi","Matahari, biomassa, dan gelombang laut","Batu bara, minyak bumi, dan gas alam","Biodiesel, biogas, dan tenaga surya","Panas bumi, nuklir, dan biomassa"],"a":2},{"q":"Seorang teknisi menguji efisiensi dua buah mesin pemanas air listrik. Mesin A membutuhkan energi listrik sebesar 2.000 Joule untuk menghasilkan energi panas sebesar 1.600 Joule. Sementara itu, Mesin B membutuhkan energi listrik sebesar 2.500 Joule untuk menghasilkan energi panas sebesar 1.750 Joule. Kesimpulan yang tepat mengenai kinerja kedua mesin tersebut adalah...","o":["Mesin B lebih hemat energi karena menghasilkan panas yang lebih besar","Mesin A memiliki efisiensi lebih tinggi (80%) dibandingkan Mesin B (70%)","Kedua mesin memiliki tingkat efisiensi yang sama karena selisih energinya sama","Mesin A membuang energi panas lebih banyak ke lingkungan dibandingkan Mesin B","Mesin B lebih direkomendasikan karena daya serap listriknya jauh lebih besar"],"a":1},{"q":"Organisme yang berperan sebagai dekomposer (pengurai) zat organik dari sisa-sisa makhluk hidup yang telah mati menjadi zat anorganik di dalam tanah adalah...","o":["Rumput dan lumut","Belalang dan ulat","Katak dan kadal","Bakteri dan jamur","Elang dan ular"],"a":3}];
+const KIRIM_URL='https://script.google.com/macros/s/AKfycbzgJYSRdNVX1yXAthsL2UWA-HKKwkP5BUDA-thR-DUikJKblFr6R5ejtqtL9c_OuXgW/exec';/* alamat Web App Google Apps Script (.../exec). Kosong = tombol kirim disembunyikan. */
+const TOOLNAMES=['Akuarium sawah','Baterai & lampu','Panel surya','Tanaman uji','Wattmeter','Mikroskop','Gelas beaker','Pembakar Bunsen','Termometer','Cawan petri'];
+const $=id=>document.getElementById(id);
+const H=(str,seed=0)=>{let h1=0xdeadbeef^seed,h2=0x41c6ce57^seed;for(let i=0,ch;i<str.length;i++){ch=str.charCodeAt(i);h1=Math.imul(h1^ch,2654435761);h2=Math.imul(h2^ch,1597334677);}h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);return 4294967296*(2097151&h2)+(h1>>>0);};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+
+/* ===== login ===== */
+const kelasSel=$('kelas'),namaSel=$('nama');
+kelasSel.innerHTML='<option value="">Pilih kelas</option>'+Object.keys(SISWA).map(k=>`<option value="${k}">X ${k}</option>`).join('');
+kelasSel.addEventListener('change',()=>{
+  const list=SISWA[kelasSel.value];
+  if(!list){namaSel.disabled=true;namaSel.innerHTML='<option value="">Pilih kelas dulu</option>';return;}
+  namaSel.disabled=false;
+  namaSel.innerHTML='<option value="">Pilih nama</option>'+list.map((s,i)=>[s[0],i]).sort((a,b)=>a[0].localeCompare(b[0])).map(([n,i])=>`<option value="${i}">${n.replace(/&/g,'&amp;').replace(/</g,'&lt;')}</option>`).join('');
+});
+const SEMUA=[];Object.keys(SISWA).forEach(k=>SISWA[k].forEach((s,i)=>SEMUA.push({k,i,n:s[0],nis:s[2],q:s[0].toLowerCase()})));
+$('lupa').addEventListener('click',()=>{const f=$('finder'),o=f.classList.toggle('hidden');$('lupa').setAttribute('aria-expanded',String(!o));if(!o)$('cari').focus();});
+$('cari').addEventListener('input',()=>{
+  const ul=$('fres');ul.innerHTML='';
+  const words=$('cari').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if($('cari').value.trim().length<3)return;
+  const hit=SEMUA.filter(s=>words.every(w=>s.q.includes(w)));
+  if(!hit.length){const li=document.createElement('li');li.className='none';li.textContent='Nama tidak ditemukan. Coba ejaan lain.';ul.appendChild(li);return;}
+  hit.slice(0,8).forEach(s=>{
+    const li=document.createElement('li'),b=document.createElement('button');b.type='button';
+    const n=document.createElement('span');n.textContent=s.n;
+    const sm=document.createElement('small');sm.append('X '+s.k+' · Password: ');const bb=document.createElement('b');bb.textContent=s.nis;sm.appendChild(bb);
+    b.append(n,sm);
+    b.addEventListener('click',()=>{
+      kelasSel.value=s.k;kelasSel.dispatchEvent(new Event('change'));
+      for(const o of namaSel.options)if(o.value===String(s.i)){namaSel.value=o.value;break;}
+      $('pw').value=s.nis;$('err').textContent='';
+    });
+    li.appendChild(b);ul.appendChild(li);
+  });
+  if(hit.length>8){const li=document.createElement('li');li.className='none';li.textContent='Ada '+hit.length+' hasil. Ketik nama lebih lengkap.';ul.appendChild(li);}
+});
+let user=null;
+$('loginForm').addEventListener('submit',e=>{
+  e.preventDefault();
+  const k=kelasSel.value,i=namaSel.value,pw=$('pw').value.trim();
+  const err=$('err');
+  if(!k){err.textContent='Pilih kelas dulu.';return;}
+  if(i===''){err.textContent='Pilih namamu dulu.';return;}
+  if(!pw){err.textContent='Isi password (NIS).';return;}
+  const s=SISWA[k][+i];
+  if(String(H(pw+'labzombi'))!==s[1]){err.textContent='Password salah. Gunakan NIS kamu.';$('pw').select();return;}
+  err.textContent='';user={kelas:k,nama:s[0],nis:pw};
+  $('hi').textContent='Halo, '+s[0].split(' ')[0].replace(/^./,c=>c)+'!';
+  $('login').classList.add('hidden');$('intro').classList.remove('hidden');$('pw').value='';
+  S.mode='intro';
+});
+
+/* ===== three ===== */
+const T=THREE;
+let renderer;
+try{
+  renderer=new T.WebGLRenderer({canvas:$('gl'),antialias:true});
+}catch(e){$('nogl').classList.remove('hidden');return;}
+const coarse=matchMedia('(pointer:coarse)').matches||'ontouchstart' in window;
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,coarse?1.5:2));
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+const scene=new T.Scene();
+scene.background=new T.Color(0xcfe8f3);
+scene.fog=new T.Fog(0xcfe8f3,38,70);
+const camera=new T.PerspectiveCamera(48,1,.1,120);
+scene.add(new T.HemisphereLight(0xffffff,0x9fb7c4,.7));
+const sun=new T.DirectionalLight(0xffffff,.7);
+sun.position.set(12,24,10);sun.castShadow=true;
+const ss=coarse?1024:2048;sun.shadow.mapSize.set(ss,ss);
+Object.assign(sun.shadow.camera,{left:-26,right:26,top:20,bottom:-20,near:1,far:60});
+sun.shadow.bias=-.0006;
+scene.add(sun);
+
+function std(c,o){return new T.MeshStandardMaterial(Object.assign({color:c,roughness:.65,metalness:.05},o||{}));}
+function add(g,geo,mat,x,y,z,shadow){const m=new T.Mesh(geo,mat);m.position.set(x||0,y||0,z||0);if(shadow!==false)m.castShadow=true;m.receiveShadow=true;g.add(m);return m;}
+const glass=()=>std(0xa9dcff,{transparent:true,opacity:.35,roughness:.1,depthWrite:false});
+
+/* ruangan */
+const W={x:20,zb:-13,zf:13};
+const BOXES=[],CIRCLES=[];
+(function room(){
+  const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');
+  g.fillStyle='#b9d3de';g.fillRect(0,0,128,128);g.fillStyle='#a3c2d1';g.fillRect(0,0,64,64);g.fillRect(64,64,64,64);
+  g.strokeStyle='#8fb0c0';g.lineWidth=2;g.strokeRect(0,0,128,128);
+  const tex=new T.CanvasTexture(c);tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.repeat.set(W.x,13);tex.anisotropy=4;
+  const floor=new T.Mesh(new T.PlaneGeometry(W.x*2,W.zf-W.zb),new T.MeshStandardMaterial({map:tex,roughness:.9}));
+  floor.rotation.x=-Math.PI/2;floor.position.set(0,0,(W.zf+W.zb)/2);floor.receiveShadow=true;scene.add(floor);
+  const gr=new T.Mesh(new T.PlaneGeometry(300,300),new T.MeshStandardMaterial({color:0x7fa6b8,roughness:1}));gr.rotation.x=-Math.PI/2;gr.position.y=-.03;gr.receiveShadow=true;scene.add(gr);
+  const wallM=std(0xe3eef3,{roughness:.95}),trim=std(0x2f6f7a);
+  add(scene,new T.BoxGeometry(W.x*2+.8,4.6,.5),wallM,0,2.3,W.zb-.25);
+  add(scene,new T.BoxGeometry(.5,4.6,W.zf-W.zb+.5),wallM,-W.x-.25,2.3,0);
+  add(scene,new T.BoxGeometry(.5,4.6,W.zf-W.zb+.5),wallM,W.x+.25,2.3,0);
+  add(scene,new T.BoxGeometry(W.x*2+.8,.7,.6),trim,0,.35,W.zb-.2,false);
+  add(scene,new T.BoxGeometry(W.x*2+.8,.5,.4),trim,0,.25,W.zf+.2,false);
+  // papan tulis
+  const bc=document.createElement('canvas');bc.width=512;bc.height=160;const b=bc.getContext('2d');
+  b.fillStyle='#24493f';b.fillRect(0,0,512,160);b.strokeStyle='#c9a574';b.lineWidth=8;b.strokeRect(4,4,504,152);
+  b.fillStyle='#f4f1e6';b.font='800 40px "Baloo 2",Trebuchet MS,sans-serif';b.fillText('PROJEK IPAS · KELAS X',26,52);
+  b.font='700 26px Nunito,sans-serif';b.fillText('E = P × t      η = Eout / Ein × 100%',26,96);
+  b.font='700 22px Nunito,sans-serif';b.fillStyle='#c9a574';b.fillText('Guru: Amir Maksum, S.Pd · SMKN 1 Bulakamba',26,138);
+  const bt=new T.CanvasTexture(bc);
+  const bm=new T.Mesh(new T.PlaneGeometry(10,3.1),new T.MeshBasicMaterial({map:bt}));bm.position.set(0,2.9,W.zb+.02);scene.add(bm);
+  // jendela
+  for(const x of [-15,-11,11,15]){add(scene,new T.BoxGeometry(2.6,1.9,.12),std(0xbfe4f7,{emissive:0x7fc4e6,emissiveIntensity:.35}),x,2.9,W.zb+.04,false);add(scene,new T.BoxGeometry(.1,1.9,.16),trim,x,2.9,W.zb+.05,false);}
+  // meja lab
+  function bench(cx,cz,w,d){
+    const g=new T.Group();g.position.set(cx,0,cz);
+    add(g,new T.BoxGeometry(w,.95,d),std(0x2f6f7a),0,.475,0);
+    add(g,new T.BoxGeometry(w+.2,.14,d+.2),std(0xeef2f4,{roughness:.4}),0,1.02,0);
+    const cols=[0xb74fe8,0x3b9ee0,0xff7a1a,0x5fd49b,0xf2c230];
+    for(let i=0;i<Math.max(3,Math.floor(w/1.6));i++){
+      const col=cols[i%5],x=-w/2+1+i*(w-2)/Math.max(2,Math.floor(w/1.6)-1);
+      add(g,new T.CylinderGeometry(.22,.26,.5,12),glass(),x,1.35,0,false);
+      add(g,new T.CylinderGeometry(.19,.23,.3,12),std(col,{opacity:.85,transparent:true}),x,1.25,0,false);
+    }
+    scene.add(g);BOXES.push({x0:cx-w/2-.1,x1:cx+w/2+.1,z0:cz-d/2-.1,z1:cz+d/2+.1,w,d,cx,cz});
+  }
+  bench(-9,-2.5,8,2.2);bench(9,-2.5,8,2.2);bench(0,2.2,6,2);
+  function pillar(x,z,r){const g=new T.Group();g.position.set(x,0,z);
+    add(g,new T.CylinderGeometry(r,r,4.6,20),std(0xdfe6ea),0,2.3,0);
+    add(g,new T.CylinderGeometry(r+.02,r+.02,.5,20),std(0xf2c230),0,.9,0,false);
+    add(g,new T.CylinderGeometry(r+.02,r+.02,.5,20),std(0x24323a),0,1.4,0,false);
+    scene.add(g);CIRCLES.push({x,z,r});}
+  pillar(-14,4,.9);pillar(14,4,.9);pillar(0,-6.5,.9);
+})();
+
+/* tokoh */
+function makeChar(zombie){
+  const g=new T.Group();const u=g.userData;
+  const skin=zombie?0x86b56a:0xf1c9a5;
+  const shirt=zombie?0x6a4a7a:0xffffff,pants=zombie?0x3b4a3c:0x2e4a8a,shoe=zombie?0x2a2a2a:0x333b4d;
+  const hipY=.62;
+  const mkLeg=x=>{const p=new T.Group();p.position.set(x,hipY,0);add(p,new T.BoxGeometry(.24,.46,.26),std(pants),0,-.23,0);add(p,new T.BoxGeometry(.28,.16,.4),std(shoe),0,-.54,.06);g.add(p);return p;};
+  u.legL=mkLeg(-.16);u.legR=mkLeg(.16);
+  const body=new T.Group();g.add(body);u.body=body;
+  add(body,new T.BoxGeometry(.7,.78,.42),std(shirt),0,hipY+.4,0);
+  if(zombie){add(body,new T.BoxGeometry(.2,.2,.02),std(0x86b56a),.18,hipY+.55,.22,false);add(body,new T.BoxGeometry(.5,.12,.02),std(0x4a2f58),-.05,hipY+.1,.215,false);}
+  else{add(body,new T.BoxGeometry(.12,.3,.02),std(0x2e4a8a),.2,hipY+.55,.22,false);add(body,new T.BoxGeometry(.03,.16,.03),std(0xd9382f),.2,hipY+.7,.23,false);}
+  const mkArm=x=>{const p=new T.Group();p.position.set(x,hipY+.72,0);add(p,new T.BoxGeometry(.2,.6,.2),std(zombie?0x86b56a:shirt),0,-.27,0);add(p,new T.SphereGeometry(.12,10,8),std(skin),0,-.6,0);body.add(p);return p;};
+  u.armL=mkArm(-.46);u.armR=mkArm(.46);
+  const head=new T.Group();head.position.y=hipY+1.18;body.add(head);u.head=head;
+  add(head,new T.SphereGeometry(.4,20,16),std(skin),0,0,0);
+  if(zombie){
+    add(head,new T.SphereGeometry(.41,14,10,0,Math.PI*2,0,Math.PI*.38),std(0x2c3a2a),0,.02,-.02);
+    for(const x of [-.15,.15]){add(head,new T.SphereGeometry(.1,10,8),std(0xfff3c4),x,.05,.33,false);add(head,new T.SphereGeometry(.05,8,6),std(0xd9382f,{emissive:0xd9382f,emissiveIntensity:.9}),x,.05,.42,false);}
+    add(head,new T.BoxGeometry(.3,.08,.04),std(0x3a1414),0,-.2,.37,false);
+    for(const x of [-.09,0,.09])add(head,new T.BoxGeometry(.04,.06,.03),std(0xf2efe0),x,-.17,.385,false);
+  }else{
+    add(head,new T.SphereGeometry(.42,18,12,0,Math.PI*2,0,Math.PI*.45),std(0x5a3a22),0,.04,-.03);
+    for(const x of [-.15,.15]){const r=new T.Mesh(new T.TorusGeometry(.11,.025,8,16),std(0x24323a));r.position.set(x,.04,.37);head.add(r);add(head,new T.SphereGeometry(.045,8,6),std(0x1b1b1b),x,.04,.36,false);}
+    add(head,new T.BoxGeometry(.1,.025,.03),std(0x24323a),0,.05,.38,false);
+    add(head,new T.BoxGeometry(.16,.04,.03),std(0xb4533a),0,-.15,.38,false);
+  }
+  g.traverse(o=>{if(o.isMesh)o.castShadow=true;});
+  u.walk=function(t,moving,z){
+    const s=moving?Math.sin(t*(z?7:12)):0,amp=moving?(z?.55:.9):0;
+    u.legL.rotation.x=s*amp;u.legR.rotation.x=-s*amp;
+    if(z){u.armL.rotation.x=u.armR.rotation.x=-1.35+Math.sin(t*5)*.12;u.body.rotation.z=Math.sin(t*3.5)*.07;u.head.rotation.z=Math.sin(t*2.1)*.12;u.body.position.y=Math.abs(Math.sin(t*3.5))*.05;}
+    else{u.armL.rotation.x=-s*amp*.9;u.armR.rotation.x=s*amp*.9;u.body.position.y=moving?Math.abs(Math.cos(t*12))*.07:Math.sin(t*2)*.012;}
+  };
+  g.scale.setScalar(zombie?1:.9);
+  return g;
+}
+const hero=makeChar(false);scene.add(hero);
+const START={x:0,z:9.5};
+hero.position.set(START.x,0,START.z);
+const SPAWN=[{x:-17,z:-10.5},{x:17,z:-10.5}];
+const zomb=SPAWN.map((p,i)=>{const g=makeChar(true);scene.add(g);return {g,x:p.x,z:p.z,stuck:0,detour:0,side:i?1:-1,vx:0,vz:0};});
+
+/* alat lab */
+const TPOS=[[-15,-9],[-5,-9.5],[5,-9.5],[15,-9],[-16,-1],[16,-1],[-8,1.6],[8,1.6],[-9,8.5],[9,8.5]];
+const BUILD=[
+ function(g){ // akuarium sawah
+  add(g,new T.BoxGeometry(1.5,.12,.9),std(0x4a5a63),0,.06,0);
+  add(g,new T.BoxGeometry(1.4,.8,.8),glass(),0,.55,0,false);
+  add(g,new T.BoxGeometry(1.34,.55,.74),std(0x3b9ee0,{transparent:true,opacity:.55}),0,.45,0,false);
+  add(g,new T.BoxGeometry(1.34,.12,.74),std(0x7a5a38),0,.18,0,false);
+  for(let i=0;i<7;i++)add(g,new T.ConeGeometry(.05,.55,6),std(0x5fb04a),-.55+i*.18,.6+(i%2)*.05,(i%3-1)*.2,false);
+  add(g,new T.SphereGeometry(.12,10,8),std(0x4aa04a),.3,.33,.2,false);
+  for(const x of [.25,.35])add(g,new T.SphereGeometry(.04,6,6),std(0xfff3c4),x,.42,.26,false);
+ },
+ function(g){ // baterai + lampu
+  add(g,new T.BoxGeometry(1.6,.08,.9),std(0x4a5a63),0,.04,0);
+  add(g,new T.CylinderGeometry(.22,.22,.8,16),std(0xf5a623),-.4,.48,0);
+  add(g,new T.CylinderGeometry(.22,.22,.18,16),std(0x2b2f3a),-.4,.17,0);
+  add(g,new T.CylinderGeometry(.09,.09,.1,12),std(0xc9ced3,{metalness:.8}),-.4,.93,0);
+  add(g,new T.BoxGeometry(.5,.03,.03),std(0xd9382f),.05,.9,0,false);
+  add(g,new T.CylinderGeometry(.14,.18,.18,12),std(0xc9ced3,{metalness:.8}),.55,.17,0);
+  const bulb=add(g,new T.SphereGeometry(.26,16,12),std(0xfff2a0,{emissive:0xffd23a,emissiveIntensity:.9}),.55,.55,0,false);g.userData.bulb=bulb;
+ },
+ function(g){ // panel surya
+  add(g,new T.CylinderGeometry(.06,.1,.6,10),std(0x8a949b),0,.3,0);
+  const p=new T.Group();p.position.set(0,.8,0);p.rotation.x=-.65;g.add(p);
+  add(p,new T.BoxGeometry(1.5,.07,1.05),std(0x1d3b8b,{metalness:.5,roughness:.25}),0,0,0);
+  for(let i=1;i<4;i++)add(p,new T.BoxGeometry(.015,.075,1.05),std(0xcfe0ff),-.75+i*.375,0,0,false);
+  for(let i=1;i<3;i++)add(p,new T.BoxGeometry(1.5,.075,.015),std(0xcfe0ff),0,0,-.525+i*.35,false);
+  add(p,new T.BoxGeometry(1.58,.05,1.13),std(0xdfe6ea),0,-.03,0,false);
+ },
+ function(g){ // tanaman
+  add(g,new T.CylinderGeometry(.38,.26,.45,16),std(0xc4663a),0,.28,0);
+  add(g,new T.CylinderGeometry(.34,.34,.05,16),std(0x4a3320),0,.5,0,false);
+  add(g,new T.CylinderGeometry(.03,.04,.6,6),std(0x3f8f3a),0,.8,0,false);
+  const L=[[0,1.15,0,.24],[.22,.95,.1,.18],[-.22,.9,-.05,.18],[.05,.8,.24,.16],[-.1,1.0,-.22,.15]];
+  for(const l of L){const m=add(g,new T.SphereGeometry(l[3],12,8),std(0x5fb04a),l[0],l[1],l[2],false);m.scale.y=.6;}
+  add(g,new T.SphereGeometry(.2,14,10),std(0xffd23a,{emissive:0xffb800,emissiveIntensity:.8}),.85,1.1,-.2,false);
+ },
+ function(g){ // wattmeter
+  add(g,new T.BoxGeometry(1.2,.6,.6),std(0x37424a),0,.3,0);
+  add(g,new T.BoxGeometry(.8,.3,.03),std(0xb6f5c4,{emissive:0x6ee08a,emissiveIntensity:.5}),-.1,.38,.31,false);
+  add(g,new T.CylinderGeometry(.1,.1,.06,14),std(0xff7a1a),.42,.4,.32,false).rotation.x=Math.PI/2;
+  for(const [x,c] of [[-.3,0xd9382f],[0,0x1b1b1b]]){const s=add(g,new T.CylinderGeometry(.06,.06,.06,10),std(c),x,.1,.31,false);s.rotation.x=Math.PI/2;}
+  add(g,new T.BoxGeometry(.5,.03,.1),std(0x1b1b1b),.1,.62,0,false);
+ },
+ function(g){ // mikroskop
+  add(g,new T.BoxGeometry(.8,.1,.65),std(0x2b2f3a),0,.05,0);
+  add(g,new T.BoxGeometry(.16,1.0,.14),std(0xeef2f4),0,.6,-.2);
+  add(g,new T.BoxGeometry(.5,.05,.4),std(0x8a949b),0,.42,.08,false);
+  const t=add(g,new T.CylinderGeometry(.1,.1,.75,14),std(0xdfe6ea),0,.9,.1);t.rotation.x=.45;
+  const o=add(g,new T.CylinderGeometry(.07,.07,.2,12),std(0x24323a),0,.6,.32);o.rotation.x=.45;
+  add(g,new T.CylinderGeometry(.09,.09,.16,12),std(0x24323a),0,1.3,-.08,false).rotation.x=.45;
+  add(g,new T.BoxGeometry(.14,.03,.14),std(0xbfe4f7,{emissive:0x7fc4e6,emissiveIntensity:.4}),0,.46,.1,false);
+ },
+ function(g){ // beaker
+  add(g,new T.CylinderGeometry(.42,.42,.95,20,1,true),glass(),0,.5,0,false);
+  add(g,new T.CylinderGeometry(.4,.4,.06,20),glass(),0,.04,0,false);
+  add(g,new T.CylinderGeometry(.39,.39,.6,20),std(0xb74fe8,{transparent:true,opacity:.8}),0,.34,0,false);
+  for(const [x,y,z] of [[.1,.8,.05],[-.12,.9,-.1],[.05,1.05,.1]])add(g,new T.SphereGeometry(.06,8,6),std(0xffffff,{transparent:true,opacity:.7}),x,y,z,false);
+  const f=add(g,new T.ConeGeometry(.28,.6,16),std(0x5fd49b,{transparent:true,opacity:.8}),.85,.32,.2,false);
+  add(g,new T.CylinderGeometry(.06,.06,.4,10),glass(),.85,.8,.2,false);
+ },
+ function(g){ // bunsen
+  add(g,new T.CylinderGeometry(.4,.45,.12,16),std(0x4a5a63),0,.06,0);
+  add(g,new T.CylinderGeometry(.09,.09,.9,12),std(0xc9ced3,{metalness:.8,roughness:.3}),0,.55,0);
+  add(g,new T.CylinderGeometry(.14,.14,.16,12),std(0xd9382f),0,.3,0);
+  const fl=add(g,new T.ConeGeometry(.17,.55,12),std(0xff8c1a,{emissive:0xff6a00,emissiveIntensity:1,transparent:true,opacity:.9}),0,1.28,0,false);
+  const fi=add(g,new T.ConeGeometry(.08,.3,10),std(0x4aa8ff,{emissive:0x2a8cff,emissiveIntensity:1}),0,1.14,0,false);
+  g.userData.flame=[fl,fi];
+ },
+ function(g){ // termometer
+  add(g,new T.BoxGeometry(.6,.1,.5),std(0x4a5a63),0,.05,0);
+  add(g,new T.CylinderGeometry(.07,.07,1.3,12),glass(),0,.8,0,false);
+  add(g,new T.CylinderGeometry(.035,.035,.8,10),std(0xd9382f,{emissive:0xd9382f,emissiveIntensity:.3}),0,.6,0,false);
+  add(g,new T.SphereGeometry(.12,12,10),std(0xd9382f,{emissive:0xd9382f,emissiveIntensity:.3}),0,.24,0,false);
+  for(let i=0;i<7;i++)add(g,new T.BoxGeometry(i%2?.1:.16,.015,.015),std(0x24323a),.1,.5+i*.14,0,false);
+  add(g,new T.BoxGeometry(.5,.05,.05),std(0x8a949b),.2,.5,-.1,false);
+ },
+ function(g){ // cawan petri
+  add(g,new T.BoxGeometry(1.5,.08,.9),std(0x4a5a63),0,.04,0);
+  const cols=[0xff9bb0,0xf2c230,0x7ad37a];
+  [[-.4,.1],[.4,-.05],[0,.28]].forEach((p,i)=>{
+    add(g,new T.CylinderGeometry(.34,.34,.1,22),glass(),p[0],.14,p[1],false);
+    add(g,new T.CylinderGeometry(.3,.3,.05,22),std(0xf7e7b4),p[0],.13,p[1],false);
+    for(let k=0;k<5;k++){const a=k*1.3+i;add(g,new T.SphereGeometry(.04,6,6),std(cols[i]),p[0]+Math.cos(a)*.15,.17,p[1]+Math.sin(a)*.15,false);}
+  });
+ }
+];
+function labelTex(i,done){
+  const c=document.createElement('canvas');c.width=320;c.height=104;const x=c.getContext('2d');
+  x.fillStyle=done?'#1f9d6b':'#ff7a1a';x.strokeStyle='#0b3442';x.lineWidth=6;
+  x.beginPath();x.roundRect?x.roundRect(4,4,312,76,22):x.rect(4,4,312,76);x.fill();x.stroke();
+  x.fillStyle='#fff';x.font='800 38px "Baloo 2",Trebuchet MS,sans-serif';x.textBaseline='middle';x.textAlign='center';
+  x.fillText((done?'✓ ':(i+1)+' · ')+TOOLNAMES[i],160,44);
+  const t=new T.CanvasTexture(c);return t;
+}
+const tools=TPOS.map((p,i)=>{
+  const g=new T.Group();g.position.set(p[0],0,p[1]);
+  add(g,new T.CylinderGeometry(1,1.08,.5,28),std(0xf3f8fb,{roughness:.4}),0,.25,0);
+  add(g,new T.CylinderGeometry(1.03,1.03,.08,28),std(0xff7a1a),0,.5,0,false);
+  const item=new T.Group();item.position.y=.54;g.add(item);BUILD[i](item);
+  const ringM=new T.MeshBasicMaterial({color:0xff7a1a,transparent:true,opacity:.9,side:T.DoubleSide});
+  const ring=new T.Mesh(new T.RingGeometry(1.5,1.78,40),ringM);ring.rotation.x=-Math.PI/2;ring.position.y=.04;g.add(ring);
+  const beamM=new T.MeshBasicMaterial({color:0xff9a4a,transparent:true,opacity:.16,side:T.DoubleSide,depthWrite:false,blending:T.AdditiveBlending});
+  const beam=new T.Mesh(new T.CylinderGeometry(1.2,1.5,5.5,24,1,true),beamM);beam.position.y=2.75;g.add(beam);
+  const sp=new T.Sprite(new T.SpriteMaterial({map:labelTex(i,false),depthTest:false,transparent:true}));
+  sp.scale.set(3.3,1.07,1);sp.position.y=3.5;sp.renderOrder=10;g.add(sp);
+  scene.add(g);
+  return {g,item,ring,ringM,beamM,sp,x:p[0],z:p[1],done:false};
+});
+
+/* ===== state ===== */
+const S={deadline:0,leave:0,away:false,paused:false,reason:'',mode:'login',done:[],benar:0,caught:0,answered:0,invuln:0,freeze:0,t:0,order:[],q:null,shake:0,res:[]};
+function nilai(){return Math.max(0,S.benar*10-S.caught*2);}
+function resetRun(){
+  S.done=new Array(10).fill(false);S.res=new Array(10).fill(null);S.benar=0;S.caught=0;S.answered=0;S.invuln=0;S.freeze=3;S.reason='';S.leave=0;S.away=false;S.paused=false;S.deadline=Date.now()+600000;
+  tools.forEach((t,i)=>{t.done=false;t.van=0;t.g.visible=true;t.g.scale.setScalar(1);t.g.position.y=0;t.ringM.color.set(0xff7a1a);t.beamM.color.set(0xff9a4a);t.beamM.opacity=.16;t.ringM.opacity=.9;t.sp.material.map=labelTex(i,false);t.sp.material.needsUpdate=true;});
+  hero.position.set(START.x,0,START.z);hero.rotation.y=Math.PI;pv.x=pv.z=0;
+  resetZombies();hud();
+}
+function resetZombies(){zomb.forEach((z,i)=>{z.x=SPAWN[i].x;z.z=SPAWN[i].z;z.stuck=0;z.detour=0;});}
+
+/* ===== input ===== */
+const keys={};let joy={x:0,z:0};
+addEventListener('keydown',e=>{
+  if(S.mode==='question'){
+    const k=e.key.toUpperCase();const idx='ABCDE'.indexOf(k);const n=parseInt(e.key,10);
+    if(S.q&&S.q.pick<0){if(idx>=0)pickOpt(idx);else if(n>=1&&n<=5)pickOpt(n-1);}
+    else if(S.q&&(e.key==='Enter'||e.key===' ')){e.preventDefault();closeQ();}
+    return;
+  }
+  const t=e.target&&e.target.tagName;if(t==='INPUT'||t==='SELECT'||t==='BUTTON')return;
+  keys[e.key.toLowerCase()]=true;
+  if(S.mode==='play'&&e.key.startsWith('Arrow'))e.preventDefault();
+});
+addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;});
+addEventListener('blur',()=>{for(const k in keys)keys[k]=false;});
+(function joystick(){
+  const j=$('joy'),kn=$('knob');if(coarse)j.classList.remove('hidden');
+  let id=null;const R=46;
+  function set(e){const r=j.getBoundingClientRect();let dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);const d=Math.hypot(dx,dy);if(d>R){dx*=R/d;dy*=R/d;}
+    kn.style.transform=`translate(${dx}px,${dy}px)`;const m=Math.min(1,Math.hypot(dx,dy)/R);const dd=Math.hypot(dx,dy)||1;joy.x=m>.15?dx/dd*m:0;joy.z=m>.15?dy/dd*m:0;}
+  j.addEventListener('pointerdown',e=>{id=e.pointerId;j.setPointerCapture(id);set(e);e.preventDefault();});
+  j.addEventListener('pointermove',e=>{if(e.pointerId===id)set(e);});
+  const end=e=>{if(e.pointerId===id){id=null;joy.x=joy.z=0;kn.style.transform='';}};
+  j.addEventListener('pointerup',end);j.addEventListener('pointercancel',end);
+})();
+
+/* ===== audio ===== */
+let AC=null;
+function beep(f,d,type,v){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.type=type||'sine';o.frequency.value=f;g.gain.value=v||.06;g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+d);o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+d);}catch(e){}}
+const sfx={ok(){beep(660,.12);setTimeout(()=>beep(880,.18),110);},no(){beep(220,.25,'sawtooth',.05);},hit(){beep(140,.35,'square',.07);},open(){beep(520,.1,'triangle');}};
+
+/* ===== HUD ===== */
+let toastT=0;
+function toast(msg,cls,ms){const t=$('toast');t.textContent=msg;t.className='show '+(cls||'');clearTimeout(toastT);toastT=setTimeout(()=>{t.className='';},ms||1800);}
+function hud(){
+  $('scoreV').textContent=nilai();$('caught').textContent='Tertangkap: '+S.caught+'×\nKeluar tab: '+S.leave+'/3';
+  $('prog').innerHTML=S.done.map((d,i)=>`<i class="${d?(S.res[i]?'ok':'no'):''}"></i>`).join('')+`<em>${S.answered}/10</em>`;
+}
+const mini=$('mini'),mx=mini.getContext('2d');
+function drawMini(){
+  const w=mini.width,h=mini.height,sx=w/(W.x*2),sz=h/(W.zf-W.zb);
+  const X=x=>(x+W.x)*sx,Z=z=>(z-W.zb)*sz;
+  mx.clearRect(0,0,w,h);mx.fillStyle='#e7f1f6';mx.fillRect(0,0,w,h);
+  mx.fillStyle='#2f6f7a';BOXES.forEach(b=>mx.fillRect(X(b.cx-b.w/2),Z(b.cz-b.d/2),b.w*sx,b.d*sz));
+  mx.fillStyle='#9fb4bd';CIRCLES.forEach(c=>{mx.beginPath();mx.arc(X(c.x),Z(c.z),c.r*sx,0,7);mx.fill();});
+  tools.forEach(t=>{if(t.done)return;mx.fillStyle=t.done?'#1f9d6b':'#ff7a1a';mx.strokeStyle='#0b3442';mx.lineWidth=3;mx.beginPath();mx.arc(X(t.x),Z(t.z),9,0,7);mx.fill();mx.stroke();});
+  zomb.forEach(z=>{mx.fillStyle='#d9382f';mx.strokeStyle='#0b3442';mx.beginPath();mx.arc(X(z.x),Z(z.z),9,0,7);mx.fill();mx.stroke();});
+  mx.fillStyle='#2563c9';mx.strokeStyle='#fff';mx.lineWidth=4;mx.beginPath();mx.arc(X(hero.position.x),Z(hero.position.z),10,0,7);mx.fill();mx.stroke();
+}
+
+/* ===== fisika sederhana ===== */
+function collide(p,r){
+  p.x=clamp(p.x,-W.x+r+.3,W.x-r-.3);p.z=clamp(p.z,W.zb+r+.3,W.zf-r-.2);
+  for(const b of BOXES){
+    const cx=clamp(p.x,b.x0,b.x1),cz=clamp(p.z,b.z0,b.z1);const dx=p.x-cx,dz=p.z-cz,d2=dx*dx+dz*dz;
+    if(d2<r*r){
+      if(d2>1e-6){const d=Math.sqrt(d2);p.x=cx+dx/d*r;p.z=cz+dz/d*r;}
+      else{const l=p.x-b.x0,rr=b.x1-p.x,t=p.z-b.z0,bt=b.z1-p.z,m=Math.min(l,rr,t,bt);
+        if(m===l)p.x=b.x0-r;else if(m===rr)p.x=b.x1+r;else if(m===t)p.z=b.z0-r;else p.z=b.z1+r;}
+    }
+  }
+  for(const c of CIRCLES){const dx=p.x-c.x,dz=p.z-c.z,d=Math.hypot(dx,dz),m=c.r+r;if(d<m){const k=d>1e-6?m/d:1;p.x=c.x+(d>1e-6?dx*k:m);p.z=c.z+(d>1e-6?dz*k:0);}}
+}
+const pv={x:0,z:0};
+const PSPEED=5.6;
+function zombieSpeed(){return 2.9+S.answered*.17;}
+
+/* ===== soal ===== */
+function openQ(i){
+  S.mode='question';S.q={i,pick:-1,idx:[0,1,2,3,4].map(a=>[Math.random(),a]).sort((a,b)=>a[0]-b[0]).map(a=>a[1])};
+  const q=SOAL[i];
+  $('qn').textContent='Soal '+(i+1)+' dari 10';$('qt').textContent=TOOLNAMES[i];
+  $('qtext').textContent=q.q;
+  const box=$('opts');box.innerHTML='';
+  S.q.idx.forEach((orig,pos)=>{
+    const b=document.createElement('button');b.type='button';b.className='opt';b.dataset.pos=pos;
+    const l=document.createElement('b');l.textContent='ABCDE'[pos];const s=document.createElement('span');s.textContent=q.o[orig];
+    b.append(l,s);b.addEventListener('click',()=>pickOpt(pos));box.appendChild(b);
+  });
+  $('fb').classList.add('hidden');$('qm').classList.remove('hidden');$('qm').scrollTop=0;sfx.open();
+  for(const k in keys)keys[k]=false;joy.x=joy.z=0;
+}
+function pickOpt(pos){
+  const Q=S.q;if(!Q||Q.pick>=0)return;Q.pick=pos;
+  const q=SOAL[Q.i],okPos=Q.idx.indexOf(q.a),right=pos===okPos;
+  [...$('opts').children].forEach((b,p)=>{b.disabled=true;if(p===okPos)b.classList.add('ok');else if(p===pos)b.classList.add('bad');});
+  S.done[Q.i]=true;S.res[Q.i]=right;S.answered++;if(right){S.benar++;sfx.ok();}else sfx.no();
+  const f=$('fbt');f.className=right?'good':'badc';
+  f.textContent=right?'Benar! +10 nilai':'Kurang tepat. Jawaban benar: '+'ABCDE'[okPos];
+  $('next').textContent=S.answered>=10?'Lihat hasil':'Lanjut';
+  $('fb').classList.remove('hidden');$('next').focus({preventScroll:true});
+  const t=tools[Q.i];t.done=true;t.ringM.color.set(0x1f9d6b);t.beamM.color.set(0x5fd49b);t.beamM.opacity=.08;t.ringM.opacity=.5;
+  t.sp.material.map=labelTex(Q.i,true);t.sp.material.needsUpdate=true;
+  hud();
+}
+function closeQ(){
+  if(!S.q||S.q.pick<0)return;
+  $('qm').classList.add('hidden');S.q=null;
+  if(S.answered>=10){finish();return;}
+  S.mode='play';S.invuln=1.5;S.freeze=1.2;resetZombies();
+  // dorong hero sedikit menjauh dari alat agar tidak memicu ulang
+}
+$('next').addEventListener('click',closeQ);
+
+/* ===== hasil ===== */
+function finish(){
+  S.mode='end';const n=nilai();
+  const kode=H(user.nama+'|'+user.kelas+'|'+n+'|'+S.benar+'|'+S.caught+'|labzombi').toString(36).toUpperCase().slice(-6);
+  S.kode=kode;
+  $('endWho').textContent=user.nama+' · X '+user.kelas;$('endWhy').textContent=S.reason||'';
+  $('endScore').innerHTML=n+'<small>/100</small>';
+  $('eB').textContent=S.benar;$('eS').textContent=10-S.benar;$('eC').textContent=S.caught+'×';
+  $('kode').textContent=kode;$('copyMsg').textContent='';
+  lsSet('labzombi:last',JSON.stringify({nama:user.nama,kelas:user.kelas,nilai:n,benar:S.benar,tertangkap:S.caught,kode,waktu:new Date().toISOString()}));
+  const kb=$('kirim');
+  if(KIRIM_URL){const q=new URLSearchParams({nis:user.nis,nama:user.nama,kelas:user.kelas,nilai:n,benar:S.benar,tangkap:S.caught,kode:kode});kb.href=KIRIM_URL+(KIRIM_URL.indexOf('?')<0?'?':'&')+q.toString();kb.classList.remove('hidden');}else kb.classList.add('hidden');
+  $('hud').classList.add('hidden');$('end').classList.remove('hidden');
+}
+function hasilTeks(){return ['HASIL LATIHAN PROJEK IPAS KELAS X','Nama: '+user.nama,'Kelas: X '+user.kelas,'Nilai: '+nilai()+'/100','Benar: '+S.benar+' dari 10','Tertangkap zombi: '+S.caught+'× (−'+S.caught*2+')','Kode: '+S.kode,'Guru Projek IPAS: Amir Maksum, S.Pd (SMKN 1 Bulakamba)'].concat(S.reason?['Catatan: '+S.reason]:[]).join('\n');}
+function rowTeks(){const d=new Date(),p=n=>String(n).padStart(2,'0');return [user.nis,user.nama,'X '+user.kelas,nilai(),S.benar,S.caught,S.kode,d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes())].join('\t');}
+function salin(txt,okMsg){
+  const m=$('copyMsg');
+  const fallback=()=>{const ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();let ok=false;try{ok=document.execCommand('copy');}catch(e){}ta.remove();m.textContent=ok?okMsg:'Tidak bisa menyalin. Foto layar ini untuk guru.';};
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(()=>{m.textContent=okMsg;},fallback);else fallback();
+}
+$('copyRow').addEventListener('click',()=>salin(rowTeks(),'Baris disalin. Tempel di lembar Tempel Hasil.'));
+$('copy').addEventListener('click',()=>{
+  const txt=hasilTeks(),m=$('copyMsg');
+  const fallback=()=>{const ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();let ok=false;try{ok=document.execCommand('copy');}catch(e){}ta.remove();m.textContent=ok?'Hasil disalin.':'Tidak bisa menyalin. Foto layar ini untuk guru.';};
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(()=>{m.textContent='Hasil disalin.';},fallback);else fallback();
+});
+$('again').addEventListener('click',()=>{$('end').classList.add('hidden');$('intro').classList.remove('hidden');S.mode='intro';});
+$('out').addEventListener('click',()=>{$('end').classList.add('hidden');$('login').classList.remove('hidden');user=null;S.mode='login';});
+$('go').addEventListener('click',()=>{
+  $('intro').classList.add('hidden');$('hud').classList.remove('hidden');
+  $('whoN').textContent=user.nama;$('whoK').textContent='Kelas X '+user.kelas;
+  resetRun();S.mode='play';toast('Zombi datang dalam 3 detik. Lari!','',2200);sfx.open();
+});
+
+/* ===== waktu & pindah tab ===== */
+function endGame(reason){
+  if(S.mode!=='play'&&S.mode!=='question')return;
+  S.reason=reason;S.q=null;S.paused=false;
+  $('qm').classList.add('hidden');$('warn').classList.add('hidden');
+  finish();
+}
+function leave(){
+  if((S.mode!=='play'&&S.mode!=='question')||S.away)return;
+  S.away=true;S.leave++;hud();
+  if(S.leave>=3){endGame('Game ditutup karena meninggalkan halaman 3 kali.');return;}
+  S.paused=true;for(const k in keys)keys[k]=false;joy.x=joy.z=0;
+  $('warnT').textContent='Peringatan '+S.leave+' dari 3';$('warn').classList.remove('hidden');
+}
+function back(){if(!document.hidden&&document.hasFocus())S.away=false;}
+document.addEventListener('visibilitychange',()=>{document.hidden?leave():back();});
+addEventListener('blur',leave);addEventListener('focus',back);
+$('warnOk').addEventListener('click',()=>{$('warn').classList.add('hidden');S.paused=false;back();});
+let lastSec=-1;
+function tickTimer(){
+  const left=Math.max(0,S.deadline-Date.now()),sec=Math.ceil(left/1000);
+  if(sec!==lastSec){lastSec=sec;const e=$('timerV');e.textContent='⏱ '+String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0');e.className=sec<=60?'low':'';}
+  if(left<=0)endGame('Waktu 10 menit habis.');
+}
+
+/* ===== capture ===== */
+function caught(){
+  S.caught++;S.invuln=2.6;S.freeze=1.6;S.shake=.5;sfx.hit();
+  hero.position.set(START.x,0,START.z);pv.x=pv.z=0;resetZombies();
+  const f=$('flash');f.classList.add('on');requestAnimationFrame(()=>requestAnimationFrame(()=>f.classList.remove('on')));
+  toast('Tertangkap zombi! −2','bad',1800);hud();
+}
+
+/* ===== loop ===== */
+function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
+addEventListener('resize',resize);resize();
+const clock=new T.Clock();const camPos=new T.Vector3(0,13,19),camLook=new T.Vector3(0,0,8);
+function loop(){
+  requestAnimationFrame(loop);
+  const dt=Math.min(clock.getDelta(),.05);S.t+=dt;const t=S.t;
+  if(S.mode==='play'||S.mode==='question')tickTimer();
+  const playing=S.mode==='play'&&!S.paused;
+  if(playing){
+    let ix=0,iz=0;
+    if(keys['arrowleft']||keys['a'])ix-=1;if(keys['arrowright']||keys['d'])ix+=1;
+    if(keys['arrowup']||keys['w'])iz-=1;if(keys['arrowdown']||keys['s'])iz+=1;
+    if(!ix&&!iz){ix=joy.x;iz=joy.z;}else{const l=Math.hypot(ix,iz);ix/=l;iz/=l;}
+    const mv=Math.hypot(ix,iz);
+    pv.x=ix*PSPEED;pv.z=iz*PSPEED;
+    hero.position.x+=pv.x*dt;hero.position.z+=pv.z*dt;
+    const p={x:hero.position.x,z:hero.position.z};collide(p,.55);hero.position.x=p.x;hero.position.z=p.z;
+    if(mv>.05){const a=Math.atan2(ix,iz);let d=a-hero.rotation.y;d=Math.atan2(Math.sin(d),Math.cos(d));hero.rotation.y+=d*Math.min(1,dt*14);}
+    hero.userData.walk(t,mv>.05,false);
+    if(S.invuln>0){S.invuln-=dt;hero.visible=Math.floor(t*12)%2===0;if(S.invuln<=0)hero.visible=true;}
+    // zombi
+    if(S.freeze>0)S.freeze-=dt;
+    const zs=zombieSpeed();
+    zomb.forEach((z,i)=>{
+      let moving=false;
+      if(S.freeze<=0){
+        let tx=hero.position.x,tz=hero.position.z;
+        const d0=Math.hypot(tx-z.x,tz-z.z);
+        if(i===1&&d0>6){tx+=pv.x*.9;tz+=pv.z*.9;}
+        let dx=tx-z.x,dz=tz-z.z;const d=Math.hypot(dx,dz)||1;dx/=d;dz/=d;
+        if(z.detour>0){z.detour-=dt;const a=z.side*1.15,c=Math.cos(a),s=Math.sin(a);const nx=dx*c-dz*s,nz=dx*s+dz*c;dx=nx;dz=nz;}
+        const ox=z.x,oz=z.z;
+        z.x+=dx*zs*dt;z.z+=dz*zs*dt;
+        const other=zomb[1-i];const sx=z.x-other.x,sz=z.z-other.z,sd=Math.hypot(sx,sz);
+        if(sd<1.2&&sd>1e-4){z.x+=sx/sd*(1.2-sd)*.5;z.z+=sz/sd*(1.2-sd)*.5;}
+        const p2={x:z.x,z:z.z};collide(p2,.6);z.x=p2.x;z.z=p2.z;
+        const moved=Math.hypot(z.x-ox,z.z-oz);
+        if(moved<zs*dt*.35&&d>1.5){z.stuck+=dt;if(z.stuck>.35){z.detour=1;z.side=Math.random()<.5?-1:1;z.stuck=0;}}else z.stuck=Math.max(0,z.stuck-dt);
+        moving=true;
+        const a=Math.atan2(dx,dz);let da=a-z.g.rotation.y;da=Math.atan2(Math.sin(da),Math.cos(da));z.g.rotation.y+=da*Math.min(1,dt*8);
+      }
+      z.g.position.set(z.x,0,z.z);z.g.userData.walk(t+i*1.7,moving,true);
+    });
+    // tangkap
+    if(S.invuln<=0&&S.freeze<=0){for(const z of zomb){if(Math.hypot(z.x-hero.position.x,z.z-hero.position.z)<1.1){caught();break;}}}
+    // alat
+    if(S.mode==='play'){for(let i=0;i<10;i++){const tl=tools[i];if(!tl.done&&Math.hypot(tl.x-hero.position.x,tl.z-hero.position.z)<1.75){openQ(i);break;}}}
+  }else if(S.mode==='login'||S.mode==='intro'||S.mode==='end'){
+    hero.userData.walk(t,false,false);hero.rotation.y=Math.PI*.15+Math.sin(t*.5)*.4;
+    zomb.forEach((z,i)=>{z.g.position.set(z.x,0,z.z);z.g.rotation.y=Math.atan2(START.x-z.x,START.z-z.z);z.g.userData.walk(t+i*1.7,false,true);});
+  }else if(S.mode==='question'||S.paused){
+    hero.userData.walk(t,false,false);zomb.forEach((z,i)=>z.g.userData.walk(t+i*1.7,false,true));
+  }
+  // animasi alat
+  tools.forEach((tl,i)=>{
+    if(tl.done&&tl.g.visible){tl.van=(tl.van||0)+dt;const s=Math.max(.001,1-tl.van/.5);tl.g.scale.setScalar(s);tl.g.position.y=(1-s)*1.5;if(tl.van>=.5)tl.g.visible=false;}
+    tl.item.position.y=.54+Math.sin(t*1.6+i)*.04;tl.item.rotation.y=t*.5+i;
+    if(!tl.done){const k=1+Math.sin(t*3+i)*.07;tl.ring.scale.set(k,k,1);}
+    const u=tl.item.userData;
+    if(u.flame)u.flame.forEach((f,j)=>{f.scale.set(1+Math.sin(t*14+j)*.1,1+Math.sin(t*11+j*2)*.18,1+Math.sin(t*14+j)*.1);});
+    if(u.bulb)u.bulb.material.emissiveIntensity=.6+Math.sin(t*5)*.3;
+  });
+  // kamera
+  const portrait=innerWidth/innerHeight<.9;const k=portrait?1.5:1;
+  if(S.mode==='play'||S.mode==='question'){
+    const tx=hero.position.x*.85,tz=hero.position.z;
+    const sh=S.shake>0?(S.shake-=dt,Math.sin(t*60)*.25*S.shake):0;
+    camPos.lerp(new T.Vector3(tx+sh,14*k,tz+11*k),Math.min(1,dt*5));
+    camLook.lerp(new T.Vector3(tx,0,tz-(portrait?2.5:.5)),Math.min(1,dt*7));
+  }else{
+    const a=t*.12;camPos.lerp(new T.Vector3(Math.sin(a)*8,11*k,10+Math.cos(a)*4+(k>1?6:0)),Math.min(1,dt*2));camLook.lerp(new T.Vector3(0,0,2),Math.min(1,dt*3));
+  }
+  camera.position.copy(camPos);camera.lookAt(camLook);
+  if(S.mode==='play'||S.mode==='question')drawMini();
+  renderer.render(scene,camera);
+}
+S.mode='login';S.t=0;hud();
+loop();
+})();
+</script>
+
+</body></html>
